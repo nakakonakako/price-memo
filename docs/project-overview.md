@@ -326,6 +326,7 @@ price-memo/
 
 | 日付 | 内容 |
 |------|------|
+| 2026-11-29 | ホーム画面用アイコン・favicon・Web App Manifestを追加 |
 | 2026-11-25 | Codex・Cursor連携、Cursor用検証devserver（5273）、Playwright MCP起動スクリプトを削除し、Claude Codeのみの開発体制に整理。worktree削除ガードからCursor session連携を削除 |
 | 2026-11-10 | レシート連携 UI を撤去し、既存の参照 ID を保持 |
 | 2026-11-02 | 未認証 Playwright MCP を `--isolated` で追加し、共有認証 profile の破壊操作禁止と用途別検証ルールを明記 |
