@@ -206,7 +206,7 @@ B 固有テーブル。RLS・`user_id` 分離。migration正本はshared-supabas
 |------|------|
 | Docker Compose | `docker-compose.production.yml`（FE + BE） |
 | GitHub Actions | PR（`main` 向け）で品質チェック。`main` push → GHCR → VPS（frontend は外部 `edge` network 経由） |
-| nginx | SPA + `/api` → backend |
+| nginx | SPA + `/api` → backend。HTMLは `Cache-Control: no-cache`（毎回304で再検証）、`/version.json` は `no-store`、ハッシュ付きの `/assets/` は1年 `immutable` で、存在しないファイルは404 |
 
 ---
 
@@ -326,6 +326,7 @@ price-memo/
 
 | 日付 | 内容 |
 |------|------|
+| 2026-11-29 | ホーム画面のアプリがデプロイ後も古い版のまま残る問題に対し、HTMLの再検証キャッシュ、`/version.json` による新しい版の検知と再読み込み（入力中・ダイアログ表示中は更新の帯で案内）、遅延読み込みファイルの取得失敗時の1回だけの再読み込みを追加 |
 | 2026-11-25 | Codex・Cursor連携、Cursor用検証devserver（5273）、Playwright MCP起動スクリプトを削除し、Claude Codeのみの開発体制に整理。worktree削除ガードからCursor session連携を削除 |
 | 2026-11-10 | レシート連携 UI を撤去し、既存の参照 ID を保持 |
 | 2026-11-02 | 未認証 Playwright MCP を `--isolated` で追加し、共有認証 profile の破壊操作禁止と用途別検証ルールを明記 |
