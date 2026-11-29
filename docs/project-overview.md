@@ -224,13 +224,13 @@ cd .. && npm run dev
 ```
 
 - Vite が `/api` を `http://localhost:8001` へプロキシ（A の 8000 と併走可能）
-- `npm run dev` は起動前にViteとbackendの実効Supabase URLを承認済みDev project refへ照合する。URL欠落・不一致・曖昧なdotenv設定は値を表示せず停止する
-- `npm run dev` は起動前にVite `:5173` とFastAPI `:8001` を検査し、競合時は所有プロセス情報を表示できる範囲で表示して停止する。別ポートへの自動切替や既存プロセスの終了は行わず、Ctrl+C・SIGTERM・片側起動失敗時はこの起動が作成したサーバープロセス群だけを停止する。SIGTERM後に終了確認し、必要なSIGKILL後も期限付きで再確認する。所有権・終了状態・`/proc` のいずれかを確認できない場合はcleanup失敗をstderrと終了コードに反映する
+- `npm run dev`（`scripts/dev.sh`）は起動前に `scripts/check_dev_target.py` で、frontend（Viteの読み込み順で最後に効く値）とbackend（設定している場合）のSupabase URLが固定の開発プロジェクトを指しているかを確認する。シェルでURLを上書きしている場合や本番を指している場合は、値を表示せずに止まる
+- frontendとbackendを同時に起動し、片方が止まるかCtrl+Cで両方の起動したプロセス群を止める。ポートが使用中なら、ViteとFastAPIがそれぞれ起動に失敗して止まる
 - DB: A と同じ Supabase プロジェクトを利用。migration正本は `shared-supabase-db`。ローカルSQL検証は隔離された使い捨てPostgreSQLを使用。hosted DBへの適用はsharedの保護Writer workflowに限り、price-memoはmigrationを保持・適用しない
 
 ### 7.2 環境変数
 
-追加worktreeの保存先、環境変数symlink、依存関係セットアップの手順は [worktree-development.md](./worktree-development.md) を参照。
+開発設定は `~/.config/price-memo/development/` に置き、Git管理しない。`scripts/worktree.sh create <task> --branch <branch>` で `~/worktrees/price-memo/<task>` にworktreeを作り、`frontend/.env` などをそこへのsymlinkにして、frontendとbackendの依存関係を入れる。既存のworktreeは `scripts/worktree.sh setup <path>`、削除は `git worktree remove`。
 
 **フロント**（A の Dev/Prod と同じ値でよい。本番は Docker build-arg）
 
@@ -326,6 +326,7 @@ price-memo/
 
 | 日付 | 内容 |
 |------|------|
+| 2026-11-29 | 開発用スクリプトを整理。Cursor向けのworktree管理・起動監視、未使用の `supabase/` とルートの画像を削除し、`scripts/dev.sh`・`scripts/worktree.sh`・`scripts/check_dev_target.py` にまとめた |
 | 2026-11-29 | ホーム画面用アイコン・favicon・Web App Manifestを追加 |
 | 2026-11-29 | ホーム画面のアプリがデプロイ後も古い版のまま残る問題に対し、HTMLの再検証キャッシュ、`/version.json` による新しい版の検知と再読み込み（入力中・ダイアログ表示中は更新の帯で案内）、遅延読み込みファイルの取得失敗時の1回だけの再読み込みを追加 |
 | 2026-11-25 | Codex・Cursor連携、Cursor用検証devserver（5273）、Playwright MCP起動スクリプトを削除し、Claude Codeのみの開発体制に整理。worktree削除ガードからCursor session連携を削除 |
