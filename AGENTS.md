@@ -60,65 +60,30 @@ Run individual checks additionally when needed to investigate a failure.
 
 ## Database safety
 
-The shared Supabase DB migration inventory and SQL source of truth are maintained
-in `shared-supabase-db/supabase/migrations/`. The matching price-memo DB
-contract is maintained in `db-contracts/price-memo.json`.
+- shared-supabase-db owns all migrations (`supabase/migrations/`) and applies
+  them to Dev/Prod through its protected workflows. price-memo has no
+  migration files and must not create, mirror, or apply migrations, or write to
+  a hosted database. Shared schema changes are a separate task in
+  shared-supabase-db; do not edit other repositories from a price-memo task.
+- The price-memo DB contract lives in `db-contracts/price-memo.json`. The
+  deploy workflow only runs read-only compatibility checks.
+- Check the Dev or Prod database with shared-supabase-db's read-only
+  `db-check.yml` workflow. Local SQL validation uses a disposable PostgreSQL
+  database, never a shared or hosted one.
 
-Only the protected, manually dispatched Writer workflows in
-`shared-supabase-db` may apply migrations to hosted Dev/Prod databases.
-`receipt-manager` has no legacy hosted Writer path, and price-memo has no hosted
-DB Writer path. Application deploy workflows perform Reader-only compatibility
-gates; they never apply migrations. Do not create, retain, mirror, or apply
-shared DB migrations from price-memo, and do not run `db push` from this
-repository.
-Shared schema changes are a separate cross-repository task in
-shared-supabase-db; do not edit receipt-manager or other repositories from a
-price-memo task.
+## Development
 
-Dev and Prod Writer credentials have passed read-only connection/identity
-verification. Applying a `PENDING` migration with the protected Writer
-workflow has not yet been verified. Local SQL validation must use an isolated,
-disposable PostgreSQL database or cluster, never a shared or hosted database.
-
-## Git worktree and environment files
-
-- The normal checkout is `~/web/price-memo`; additional worktrees belong under
-  `~/worktrees/price-memo/<task-name>`.
-- Create, list, inspect/reuse, and remove worktrees with `scripts/worktree.sh`.
-  Run `scripts/worktree.sh list` before creating a worktree for an existing
-  branch. If that branch is already checked out, inspect the listed worktree
-  and reuse it; never force a second checkout.
-- Create new worktrees with an explicit branch and base, for example
-  `scripts/worktree.sh create <task> --branch <branch> --base origin/main`.
-  Reuse an existing path with `scripts/worktree.sh reuse <path>`.
-- Environment files stay outside Git under
-  `~/.config/price-memo/<environment>/` and are linked into worktrees by the
-  setup command. For initial migration from `~/web/price-memo`, first run
-  `bash scripts/dev-env.sh migrate --preview`, then explicitly select only
-  reviewed development files with `migrate --apply <relative-file> [...]`.
-  Migration copies into new mode-0600 files under mode-0700 directories,
-  retains every source, and never prints values or replaces a destination.
-  Existing `.env.local` files and Vite key overlaps are reported by name only.
-  Daily `npm run dev` validates the required Supabase settings, checks the
-  managed `backend/.venv` runtime without `npm ci` or `uv sync`, and prepares
-  missing links without installing dependencies or replacing local files.
-  It checks the configured Vite/API ports before launch and supervises only
-  the process groups it starts; occupied ports are never reassigned or killed.
-  `scripts/worktree.sh setup` may run `uv sync --reinstall` only for a confirmed
-  stale managed venv inside the worktree; unsafe virtualenvs are never deleted
-  automatically.
-  A symlink makes its target readable to any agent trusted with that workspace,
-  so provide only development credentials needed for the task.
-- `scripts/worktree.sh remove <path>` is an explicit, interactive operation for
-  clean worktrees under `~/worktrees/price-memo/`. It never forces removal or
-  deletes the branch. Check for active sessions and dev servers first. Worktrees
-  under `/tmp` or `~/web` are not migrated or removed automatically.
-- Claude Code desktop session worktrees under `.claude/worktrees/` are managed
-  by the app. `scripts/worktree.sh` does not create or remove them.
-- New branches based on `origin/main` fetch and validate the remote ref in
-  `scripts/worktree.sh create`; failed fetches stop creation instead of falling
-  back to a stale ref. Explicit bases and existing local branches do not fetch.
-  Existing worktrees are reused without fetching or changing their branch.
+- `npm run dev` starts Vite (`:5173`) and FastAPI (`:8001`) via `scripts/dev.sh`.
+  It first checks that the frontend (and the backend, if it sets one) points at
+  the development Supabase project and refuses to start otherwise.
+- Development env files live outside Git in `~/.config/price-memo/development/`
+  and are symlinked into each checkout. Never commit secrets.
+- Create extra worktrees with
+  `scripts/worktree.sh create <task> --branch <branch>` (under
+  `~/worktrees/price-memo/`); prepare an existing one with
+  `scripts/worktree.sh setup <path>`; remove one with `git worktree remove`.
+  Claude Code desktop session worktrees under `.claude/worktrees/` are managed
+  by the app.
 
 ## Implementation rules
 
