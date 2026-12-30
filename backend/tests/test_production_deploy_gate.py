@@ -17,7 +17,7 @@ freshness_spec.loader.exec_module(freshness)
 
 DEPLOY_SHA = "a" * 40
 LATEST_SHA = "b" * 40
-ACTION_SHA = "c06454f78cc3db27964829fd0e357cbb0d3536f8"
+ACTION_SHA = "24e0eb1a3928cd7501b9cb8d4f7a175b4cd6ae3e"
 
 
 class ProductionDeployGateTests(unittest.TestCase):
