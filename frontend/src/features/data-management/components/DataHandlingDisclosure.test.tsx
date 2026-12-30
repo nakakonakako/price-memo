@@ -69,10 +69,13 @@ describe('DataHandlingDisclosure', () => {
     expect(text).toMatch(/購入日、価格、数量、単位、任意で入力されたメモなどが含まれます/)
     expect(text).toMatch(/商品の単価比較、価格推移の表示、店舗別の記録管理、買い物メモの提供に使用します/)
 
+    expect(text).toMatch(/見たページ、参照元のサイト、国、ブラウザや端末の種類、表示の速さを取得します/)
+
     expect(text).toMatch(/Supabaseが提供するデータベースに保存します/)
     expect(text).toMatch(/Googleの認証サービスおよびSupabase Authを使用します/)
     expect(text).toMatch(/ログイン状態の維持に必要な情報はブラウザに保存され/)
     expect(text).toMatch(/アプリの利用中に一時的に保持されます/)
+    expect(text).toMatch(/アクセス解析には、Cloudflareのサービス（Web Analyticsなど）を使用します/)
     expect(text).toMatch(
       /レシート管理アプリの購入履歴を検索・参照する機能は現在提供していません/,
     )

@@ -20,6 +20,9 @@ export function DataHandlingDisclosureContent() {
         <p>
           これらの情報は、商品の単価比較、価格推移の表示、店舗別の記録管理、買い物メモの提供に使用します。
         </p>
+        <p>
+          このほか、アクセスの傾向と表示の速さを把握するため、見たページ、参照元のサイト、国、ブラウザや端末の種類、表示の速さを取得します。
+        </p>
       </section>
 
       <section className="mt-7 space-y-3 border-t border-stone-200 pt-3">
@@ -31,6 +34,9 @@ export function DataHandlingDisclosureContent() {
         </p>
         <p>
           認証にはGoogleの認証サービスおよびSupabase Authを使用します。ログイン状態の維持に必要な情報はブラウザに保存され、画面表示や入力途中の情報はアプリの利用中に一時的に保持されます。
+        </p>
+        <p>
+          アプリの配信とアクセス解析には、Cloudflareのサービス（Web Analyticsなど）を使用します。本アプリとの通信はCloudflareを経由します。
         </p>
         <p>
           レシート管理アプリの購入履歴を検索・参照する機能は現在提供していません。
