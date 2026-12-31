@@ -101,7 +101,7 @@ export function PastPrices({
 function diffToneClass(diff: number) {
   const words = formatDiffInWords(diff)
   if (words.endsWith('安い')) return 'text-[var(--rm-success)]'
-  if (words.endsWith('高い')) return 'text-[var(--rm-warning)]'
+  if (words.endsWith('高い')) return 'text-[var(--rm-danger)]'
   return 'text-[var(--rm-text-muted)]'
 }
 
