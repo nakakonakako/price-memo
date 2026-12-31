@@ -24,7 +24,7 @@ const TARGETS: Record<Target, TargetDefinition> = {
     rpc: 'delete_my_price_memo_data',
     title: '単価メモのデータ',
     description:
-      'フォルダ、値段の記録、買い物メモ、店の名前を削除します。アカウントは残り、そのまま使えます。',
+      '品目、値段の記録、買い物メモ、店の名前を削除します。アカウントは残り、そのまま使えます。',
     button: 'データを削除する',
     confirmTitle: 'データをすべて削除しますか？',
     confirmMessage:

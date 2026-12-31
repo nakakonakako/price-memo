@@ -58,7 +58,7 @@ describe('DataDeletionDialog', () => {
 
     expect(
       screen.getByText(
-        'フォルダ、値段の記録、買い物メモ、店の名前を削除します。アカウントは残り、そのまま使えます。',
+        '品目、値段の記録、買い物メモ、店の名前を削除します。アカウントは残り、そのまま使えます。',
       ),
     ).toBeTruthy()
     expect(screen.queryByText(/price_folders|price-memo/)).toBeNull()
