@@ -18,7 +18,10 @@ export type FolderStats = {
   count: number
   avg: number
   min: number
+  minStore: string
+  minDate: string
   latest: number
+  latestStore: string
   latestDate: string
 }
 
@@ -62,7 +65,12 @@ export function computeStatsForUnit(
   if (points.length === 0) return null
 
   const values = points.map((p) => p.value)
-  const latest = [...points].sort((a, b) => b.date.localeCompare(a.date))[0]
+  const byNewest = [...points].sort((a, b) => b.date.localeCompare(a.date))
+  const latest = byNewest[0]
+  // 同じ値段なら新しいほうを出す
+  const cheapest = byNewest.reduce((best, p) =>
+    p.value < best.value ? p : best,
+  )
 
   return {
     unit,
@@ -70,8 +78,11 @@ export function computeStatsForUnit(
     valueLabel: valueLabelFor(unit, basis),
     count: points.length,
     avg: values.reduce((a, b) => a + b, 0) / values.length,
-    min: Math.min(...values),
+    min: cheapest.value,
+    minStore: cheapest.store,
+    minDate: cheapest.date,
     latest: latest.value,
+    latestStore: latest.store,
     latestDate: latest.date,
   }
 }
@@ -131,6 +142,15 @@ export function formatComparisonDiffLabel(diff: number, digits = 1): string {
   if (isSameComparisonDiff(diff)) return '±0円'
   const cheaper = diff < -0.005
   return `${formatDiff(diff, digits)}円${cheaper ? '↓' : '↑'}`
+}
+
+/** 例: 8.1円高い。表示する桁で差がなければ「同じ」 */
+export function formatDiffInWords(diff: number): string {
+  const amount = Math.abs(diff).toLocaleString('ja-JP', {
+    maximumFractionDigits: 1,
+  })
+  if (amount === '0') return '同じ'
+  return `${amount}円${diff > 0 ? '高い' : '安い'}`
 }
 
 /** Keeps long mobile diffs on one line within a ~⅓ card column. */
