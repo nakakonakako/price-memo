@@ -905,3 +905,34 @@ describe('FolderMemoCard list and detail side by side', () => {
     expect(onSelect).not.toHaveBeenCalled()
   })
 })
+
+describe('FolderMemoCard mobile item actions', () => {
+  afterEach(cleanup)
+
+  it('shows them on the name row only while open, without toggling the card', () => {
+    useMediaQuery.mockImplementation(
+      (query: string) => query === '(max-width: 1023px)',
+    )
+    const onOpenFolder = vi.fn()
+    const onRemoveFromMemo = vi.fn()
+    render(
+      <FolderMemoCard
+        folderId="f1"
+        folderName="牛乳"
+        records={[]}
+        onSaved={vi.fn()}
+        onOpenFolder={onOpenFolder}
+        onRemoveFromMemo={onRemoveFromMemo}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'メモから外す' })).toBeNull()
+
+    fireEvent.click(screen.getByText('牛乳'))
+    fireEvent.click(screen.getByRole('button', { name: 'フォルダで見る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'メモから外す' }))
+
+    expect(onOpenFolder).toHaveBeenCalledTimes(1)
+    expect(onRemoveFromMemo).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('group', { name: '店で絞り込む' })).toBeTruthy()
+  })
+})

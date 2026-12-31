@@ -757,4 +757,20 @@ describe('ShoppingMemoPage mobile reorder', () => {
     expect(addButton.className).toContain('select-none')
     expect(addButton.className).toContain('[-webkit-touch-callout:none]')
   })
+
+  it('opens the add form at the top even when pressed far down the list', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderPage()
+    const addButton = await screen.findByRole('button', { name: 'メモを追加' })
+
+    fireEvent.click(addButton)
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+    expect(document.activeElement).toBe(screen.getByLabelText('品目名'))
+
+    // もう一度押すと閉じるだけで、画面は動かさない
+    fireEvent.click(addButton)
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('品目名')).toBeNull()
+    scrollTo.mockRestore()
+  })
 })
