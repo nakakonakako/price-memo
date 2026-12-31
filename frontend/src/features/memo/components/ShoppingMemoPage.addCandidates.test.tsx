@@ -679,6 +679,8 @@ describe('ShoppingMemoPage add candidates', () => {
     })
     expect(screen.queryByRole('button', { name: '+ 読み仮名' })).toBeNull()
     expect(screen.queryByPlaceholderText('読み仮名（任意）')).toBeNull()
+    expect(screen.getByText('「牛乳」はすでにメモにあります')).toBeTruthy()
+    expect(screen.queryByText('一致する品目がありません。')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
 
     await waitFor(() => expect(screen.queryByPlaceholderText(/品目名/)).toBeNull())

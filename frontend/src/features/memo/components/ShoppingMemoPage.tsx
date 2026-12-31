@@ -35,9 +35,9 @@ import { ListPlus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadError } from '@/components/ui/LoadError'
 import { LoadingMessage } from '@/components/ui/LoadingMessage'
+import { PageError } from '@/components/ui/PageError'
 import { SelectableList } from '@/components/ui/SelectableList'
 import { useAuth } from '@/contexts/AuthContext'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
@@ -574,7 +574,7 @@ export function ShoppingMemoPage({
 
   const interactionsLocked = mutating
 
-  const { commitReorder } = useMemoItemReorder({
+  const { commitReorder, waitForReorder } = useMemoItemReorder({
     memoItems,
     setMemoItems,
     setError,
@@ -632,6 +632,19 @@ export function ShoppingMemoPage({
     if (!q) return []
     return filterFolders(foldersForPick, q)
   }, [foldersForPick, newName])
+  // 入力した品目がもうメモにあれば、「一致しない」ではなくそのことを伝える
+  const alreadyOnMemoText = useMemo(() => {
+    const q = newName.trim()
+    if (!q) return null
+    const folders = memoItems.map((m) => m.folder)
+    const exact = findFolderByName(folders, q)
+    if (exact) return `「${exact.name}」はすでにメモにあります`
+    const matches = filterFolders(folders, q)
+    if (matches.length === 0) return null
+    return matches.length === 1
+      ? `「${matches[0].name}」はすでにメモにあります`
+      : `「${matches[0].name}」など${matches.length}件はすでにメモにあります`
+  }, [memoItems, newName])
   const hasExistingFolderName = Boolean(
     findFolderByName(allFolders, newName.trim()),
   )
@@ -650,6 +663,7 @@ export function ShoppingMemoPage({
 
   const putOnMemo = useCallback(
     async (folder: PriceFolder) => {
+      await waitForReorder()
       const item = await addMemoItem(folder.id)
       setSelectedFolderId(folder.id)
       invalidateInFlightLoads()
@@ -668,7 +682,7 @@ export function ShoppingMemoPage({
       applyMemoItemLocally(item)
       return item
     },
-    [applyMemoItemLocally, invalidateInFlightLoads, mergeFolderRecords],
+    [applyMemoItemLocally, invalidateInFlightLoads, mergeFolderRecords, waitForReorder],
   )
 
   const selectedId = memoItems.some((m) => m.folder_id === selectedFolderId)
@@ -708,7 +722,14 @@ export function ShoppingMemoPage({
       }
 
       const alreadyOnMemo = memoFolderIds.has(folder.id)
-      if (!alreadyOnMemo) {
+      if (alreadyOnMemo) {
+        const folderId = folder.id
+        setSelectedFolderId(folderId)
+        // 追加欄が閉じてから、その品目まで動かす
+        requestAnimationFrame(() =>
+          cardRefs.current.get(folderId)?.scrollIntoView({ block: 'center' }),
+        )
+      } else {
         await putOnMemo(folder)
       }
       if (createdNewFolder) {
@@ -740,6 +761,7 @@ export function ShoppingMemoPage({
     setMutating(true)
     setError(null)
     try {
+      await waitForReorder()
       await removeMemoItem(folderId)
       toast.success('メモから外しました。記録は残っています')
       refreshAfterMemoMutation()
@@ -755,7 +777,7 @@ export function ShoppingMemoPage({
     } finally {
       setMutating(false)
     }
-  }, [interactionsLocked, load, refreshAfterMemoMutation])
+  }, [interactionsLocked, load, refreshAfterMemoMutation, waitForReorder])
 
   const handleDragEnd = useCallback(
     async (result: DragEndResult) => {
@@ -764,7 +786,6 @@ export function ShoppingMemoPage({
       if (result.payload.kind !== 'memo-folder') return
 
       if (result.action === 'delete') {
-        if (reorderInFlightRef.current) return
         await removeFromMemo(result.payload.id)
         return
       }
@@ -963,6 +984,10 @@ export function ShoppingMemoPage({
                 disabled={interactionsLocked}
                 className="w-full rm-field px-3 py-2 text-sm"
               />
+            ) : alreadyOnMemoText ? (
+              <p className="text-center text-sm text-[var(--rm-text-muted)]">
+                {alreadyOnMemoText}
+              </p>
             ) : allFolders.length > 0 && foldersForPick.length === 0 ? (
               <p className="text-center text-sm text-[var(--rm-text-muted)]">
                 フォルダの品目は、すべてメモに入っています
@@ -975,7 +1000,7 @@ export function ShoppingMemoPage({
           </div>
         )}
 
-        {error && !loadFailed && <ErrorMessage>{error}</ErrorMessage>}
+        {error && !loadFailed && <PageError>{error}</PageError>}
 
         {isLoading ? (
           <LoadingMessage />

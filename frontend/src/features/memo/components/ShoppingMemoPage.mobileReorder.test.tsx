@@ -645,7 +645,7 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('店で絞り込む')).toBeTruthy()
+      expect(screen.getByLabelText('値段')).toBeTruthy()
     })
     expect(reorderMemoItems).not.toHaveBeenCalled()
   })
@@ -690,14 +690,12 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('店で絞り込む')).toBeTruthy()
+      expect(screen.getByLabelText('値段')).toBeTruthy()
     })
 
-    const compareInput = screen.getByPlaceholderText(
-      '店で絞り込む',
-    ) as HTMLInputElement
+    const priceInput = screen.getByLabelText('値段') as HTMLInputElement
     await act(async () => {
-      fireEvent.change(compareInput, { target: { value: 'テスト店' } })
+      fireEvent.change(priceInput, { target: { value: '398' } })
     })
 
     await withListItemRectsAsync(async () => {
@@ -712,11 +710,11 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('店で絞り込む')).toBeTruthy()
+      expect(screen.getByLabelText('値段')).toBeTruthy()
       expect(
-        (screen.getByPlaceholderText('店で絞り込む') as HTMLInputElement)
+        (screen.getByLabelText('値段') as HTMLInputElement)
           .value,
-      ).toBe('テスト店')
+      ).toBe('398')
     })
   })
 

@@ -341,18 +341,21 @@ export function FolderMemoCard({
     </Button>
   )
 
-  const compareStoreField = (
-    <StoreField
-      value={compareStore}
-      onChange={setCompareStore}
-      allowRegister={false}
-      candidateNames={compareStoreCandidates}
-      placeholder="店で絞り込む"
-      clearable
-      clearFitsInput
-      clearAriaLabel="店の絞り込みを解除"
-      className={fieldClass}
-    />
+  // 店が1つだけなら、絞っても変わらない
+  const storeFilter = (compareStoreCandidates.length > 1 || compareStore) && (
+    <div role="group" aria-label="店で絞り込む">
+      <StoreField
+        value={compareStore}
+        onChange={setCompareStore}
+        allowRegister={false}
+        candidateNames={compareStoreCandidates}
+        placeholder="店で絞り込む"
+        clearable
+        clearFitsInput
+        clearAriaLabel="店の絞り込みを解除"
+        className={fieldClass}
+      />
+    </div>
   )
 
   const trialInputs = (
@@ -517,9 +520,7 @@ export function FolderMemoCard({
       className="space-y-2 border-t border-[var(--rm-border-subtle)] px-2.5 pt-2.5 pb-3"
       onClick={(e) => e.stopPropagation()}
     >
-      <div role="group" aria-label="店で絞り込む">
-        {compareStoreField}
-      </div>
+      {storeFilter}
       {trialInputs}
 
       {trialValue != null && (
@@ -803,14 +804,7 @@ export function FolderMemoCard({
                       : 'まだ記録がありません'
                   }
                   unitToggle={unitToggle}
-                  storeFilter={
-                    // 店が1つだけなら、絞っても変わらない
-                    compareStoreCandidates.length > 1 && (
-                      <div role="group" aria-label="店で絞り込む">
-                        {compareStoreField}
-                      </div>
-                    )
-                  }
+                  storeFilter={storeFilter}
                 />
                 <form
                   onSubmit={(e) => void handleSave(e)}

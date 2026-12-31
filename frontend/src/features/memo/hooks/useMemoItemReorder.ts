@@ -1,4 +1,10 @@
-import { useCallback, type Dispatch, type SetStateAction } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  type Dispatch,
+  type SetStateAction,
+} from 'react'
 import { reorderIds } from '@/lib/listOrder'
 import { getCurrentAuthUserId } from '@/lib/authIdentity'
 import {
@@ -30,6 +36,9 @@ type Refs = {
   skipPreserveMemoOrderRef: { current: boolean }
 }
 
+/** 保存待ちの並べ替えのまとまり。1つ失敗したら、残りは送らない */
+type ReorderBatch = { waiting: number }
+
 type Args = {
   memoItems: PriceMemoItem[]
   setMemoItems: Dispatch<SetStateAction<PriceMemoItem[]>>
@@ -56,18 +65,30 @@ export function useMemoItemReorder({
     skipPreserveMemoOrderRef,
   } = refs
 
+  const batchRef = useRef<ReorderBatch | null>(null)
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve())
+  // 保存中に続けて並べ替えたとき、画面の並びを起点にする
+  const itemsRef = useRef(memoItems)
+  useLayoutEffect(() => {
+    itemsRef.current = memoItems
+  }, [memoItems])
+
+  /** 並べ替えの保存がすべて終わるのを待つ。追加や削除で、送る並びがずれないようにする */
+  const waitForReorder = useCallback(async () => {
+    await queueRef.current
+  }, [])
+
   const commitReorder = useCallback(
     async (
       draggedId: string,
       beforeId: string | null,
     ): Promise<'ok' | 'skipped' | 'locked'> => {
       if (interactionsLocked) return 'locked'
-      if (reorderInFlightRef.current) return 'skipped'
 
       const userIdAtStart = getCurrentAuthUserId()
       if (!userIdAtStart) return 'skipped'
 
-      const prev = memoItems
+      const prev = itemsRef.current
       const expectedIds = prev.map((m) => m.folder_id)
       const ids = reorderIds(expectedIds, draggedId, beforeId)
       if (
@@ -77,10 +98,17 @@ export function useMemoItemReorder({
         return 'skipped'
       }
 
-      const reorderGeneration = reorderGenerationRef.current + 1
-      reorderGenerationRef.current = reorderGeneration
+      // 品目の削除やアカウントの切り替えで打ち切られていたら、新しく始める
+      const batch =
+        reorderInFlightRef.current && batchRef.current
+          ? batchRef.current
+          : { waiting: 0 }
+      batchRef.current = batch
+      batch.waiting += 1
+      reorderGenerationRef.current += 1
       loadGenerationRef.current += 1
       reorderInFlightRef.current = true
+      setError(null)
 
       const map = new Map(prev.map((m) => [m.folder_id, m]))
       const next = ids
@@ -89,57 +117,59 @@ export function useMemoItemReorder({
           return m ? { ...m, sort_order } : null
         })
         .filter((m): m is PriceMemoItem => m != null)
+      itemsRef.current = next
       setMemoItems(next)
 
-      try {
-        await reorderMemoItems(expectedIds, ids)
-        if (
-          reorderGenerationRef.current !== reorderGeneration ||
-          getCurrentAuthUserId() !== userIdAtStart
-        ) {
-          return 'skipped'
-        }
-        onSuccess?.('並べ替えを保存しました')
-        return 'ok'
-      } catch (err) {
-        if (
-          reorderGenerationRef.current !== reorderGeneration ||
-          getCurrentAuthUserId() !== userIdAtStart
-        ) {
-          return 'skipped'
-        }
-        setError(memoReorderFailureMessage(err))
-        reorderGenerationRef.current += 1
+      const isCurrent = () =>
+        batchRef.current === batch &&
+        reorderInFlightRef.current &&
+        getCurrentAuthUserId() === userIdAtStart
+      const finishBatch = () => {
+        batchRef.current = null
         reorderInFlightRef.current = false
-        loadGenerationRef.current += 1
-        const loadGenerationAtReload = loadGenerationRef.current
-        const userIdBeforeReload = getCurrentAuthUserId()
-        skipPreserveMemoOrderRef.current = true
-        const loadResult = await load({ silent: true, preserveError: true })
-        skipPreserveMemoOrderRef.current = false
-        const reloadStillValid =
-          getCurrentAuthUserId() === userIdBeforeReload &&
-          loadGenerationRef.current === loadGenerationAtReload
-        if (loadResult !== 'ok' && reloadStillValid) {
-          setMemoItems(prev)
-          setError((current) =>
-            current
-              ? `${current} ${MEMO_REORDER_UNKNOWN_ORDER_MESSAGE}`
-              : MEMO_REORDER_UNKNOWN_ORDER_MESSAGE,
-          )
-        }
-        return 'skipped'
-      } finally {
-        if (reorderGenerationRef.current === reorderGeneration) {
-          reorderInFlightRef.current = false
-          reorderGenerationRef.current += 1
+        reorderGenerationRef.current += 1
+      }
+
+      const save = async (): Promise<'ok' | 'skipped'> => {
+        if (!isCurrent()) return 'skipped'
+        try {
+          await reorderMemoItems(expectedIds, ids)
+          if (!isCurrent()) return 'skipped'
+          batch.waiting -= 1
+          if (batch.waiting === 0) finishBatch()
+          onSuccess?.('並べ替えを保存しました')
+          return 'ok'
+        } catch (err) {
+          if (!isCurrent()) return 'skipped'
+          finishBatch()
+          setError(memoReorderFailureMessage(err))
+          loadGenerationRef.current += 1
+          const loadGenerationAtReload = loadGenerationRef.current
+          skipPreserveMemoOrderRef.current = true
+          const loadResult = await load({ silent: true, preserveError: true })
+          skipPreserveMemoOrderRef.current = false
+          const reloadStillValid =
+            getCurrentAuthUserId() === userIdAtStart &&
+            loadGenerationRef.current === loadGenerationAtReload
+          if (loadResult !== 'ok' && reloadStillValid) {
+            setMemoItems(prev)
+            setError((current) =>
+              current
+                ? `${current} ${MEMO_REORDER_UNKNOWN_ORDER_MESSAGE}`
+                : MEMO_REORDER_UNKNOWN_ORDER_MESSAGE,
+            )
+          }
+          return 'skipped'
         }
       }
+
+      const saved = queueRef.current.then(save)
+      queueRef.current = saved.catch(() => undefined)
+      return saved
     },
     [
       interactionsLocked,
       load,
-      memoItems,
       onSuccess,
       reorderGenerationRef,
       reorderInFlightRef,
@@ -150,5 +180,5 @@ export function useMemoItemReorder({
     ],
   )
 
-  return { commitReorder }
+  return { commitReorder, waitForReorder }
 }
