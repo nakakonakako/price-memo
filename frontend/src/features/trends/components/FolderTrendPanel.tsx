@@ -47,6 +47,10 @@ type Props = {
   records?: PriceRecord[]
   recordsLoading?: boolean
   compact?: boolean
+  /** グラフだけを、置いた枠の高さいっぱいに出す（買い物メモ） */
+  chartOnly?: boolean
+  /** 選んだ点の内容を、隣の記録一覧で示せる幅では隠すためのクラス */
+  detailClassName?: string
   /** 隣の記録一覧と選択を共有するとき。渡さなければこの中だけで選ぶ */
   selection?: {
     recordId: string | null
@@ -61,6 +65,8 @@ export function FolderTrendPanel({
   records: recordsProp,
   recordsLoading: recordsLoadingProp,
   compact = false,
+  chartOnly = false,
+  detailClassName = '',
   selection,
   resumeSyncActive = false,
 }: Props) {
@@ -275,14 +281,25 @@ export function FolderTrendPanel({
   )
 
   return (
-    <div className="space-y-4">
+    <div className={chartOnly ? 'h-full' : 'space-y-4'}>
       <section
         aria-label="単価の推移"
-        className="rm-card min-w-0 space-y-2 rounded-[var(--rm-radius-panel)] p-3 sm:p-4"
+        className={`rm-card min-w-0 rounded-[var(--rm-radius-panel)] ${
+          chartOnly
+            ? 'flex h-full flex-col gap-3 p-4 xl:p-5'
+            : 'space-y-2 p-3 sm:p-4'
+        }`}
       >
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold">単価の推移</h3>
-          {filterControls}
+          <h3 className="font-bold">
+            単価の推移
+            {chartOnly && (
+              <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
+                {valueLabel}
+              </span>
+            )}
+          </h3>
+          {!chartOnly && filterControls}
         </div>
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -301,30 +318,32 @@ export function FolderTrendPanel({
               </p>
             )}
 
-            <div className={storeFilterSlotClass} aria-live="polite">
-              {activeStoreFilter ? (
-                <p className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="min-w-0 truncate">
-                    <span className="font-bold text-[var(--rm-text-primary)]">
-                      「{activeStoreFilter}」
+            {!chartOnly && (
+              <div className={storeFilterSlotClass} aria-live="polite">
+                {activeStoreFilter ? (
+                  <p className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="min-w-0 truncate">
+                      <span className="font-bold text-[var(--rm-text-primary)]">
+                        「{activeStoreFilter}」
+                      </span>
+                      の記録を表示中
                     </span>
-                    の記録を表示中
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedStore(null)
-                      setSelectedRecordId(null)
-                    }}
-                    className="shrink-0 text-[var(--rm-text-muted)] underline hover:text-[var(--rm-text-primary)]"
-                  >
-                    すべて表示
-                  </button>
-                </p>
-              ) : (
-                <p>すべての店（{valueLabel}）</p>
-              )}
-            </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStore(null)
+                        setSelectedRecordId(null)
+                      }}
+                      className="shrink-0 text-[var(--rm-text-muted)] underline hover:text-[var(--rm-text-primary)]"
+                    >
+                      すべて表示
+                    </button>
+                  </p>
+                ) : (
+                  <p>すべての店（{valueLabel}）</p>
+                )}
+              </div>
+            )}
 
             {points.length === 0 ? (
               <p className="rounded-md border border-dashed border-[var(--rm-border)] bg-[var(--rm-surface-subtle)] px-3 py-6 text-center text-sm text-[var(--rm-text-muted)]">
@@ -334,98 +353,107 @@ export function FolderTrendPanel({
               <>
                 <div
                   ref={chartWrapRef}
-                  className="w-full [&_.recharts-wrapper_*]:outline-none"
-                  style={{ height: chartHeight }}
+                  className={`w-full [&_.recharts-wrapper_*]:outline-none ${
+                    chartOnly ? 'relative min-h-52 flex-1' : ''
+                  }`}
+                  style={chartOnly ? undefined : { height: chartHeight }}
                   onMouseMove={handleChartMouseMove}
                   onClick={() => {
                     if (isMobile) setSelectedRecordId(null)
                   }}
                 >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
-                      data={chartRows}
-                      margin={{
-                        top: 8,
-                        right: CHART_MARGIN_RIGHT,
-                        left: 0,
-                        bottom: 0,
-                      }}
-                    >
-                      <CartesianGrid
-                        strokeDasharray="3 3"
-                        vertical={false}
-                        stroke="var(--rm-border-subtle)"
-                      />
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 12, fill: 'var(--rm-text-muted)' }}
-                        tickMargin={6}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 12, fill: 'var(--rm-text-muted)' }}
-                        tickMargin={4}
-                        width={44}
-                        tickFormatter={(v: number) =>
-                          Number.isFinite(v)
-                            ? String(Math.round(v * 10) / 10)
-                            : ''
-                        }
-                      />
-                      <Line
-                        type="linear"
-                        dataKey="value"
-                        name={valueLabel}
-                        stroke="var(--rm-primary)"
-                        strokeWidth={2.5}
-                        connectNulls
-                        isAnimationActive={false}
-                        style={{ pointerEvents: 'none' }}
-                        dot={(props) => {
-                          const { cx, cy, index } = props
-                          if (cx == null || cy == null || index == null)
-                            return null
-                          const active = selectedIndex === index
-                          const hitR = isMobile ? 18 : 14
-                          const visR = isMobile ? 6 : 5
-                          return (
-                            <g key={`dot-${index}`}>
-                              <circle
-                                cx={cx}
-                                cy={cy}
-                                r={hitR}
-                                fill="transparent"
-                                style={{ cursor: 'pointer' }}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  if (isMobile)
-                                    setSelectedRecordId(
-                                      points[index]?.id ?? null,
-                                    )
-                                }}
-                              />
-                              <circle
-                                cx={cx}
-                                cy={cy}
-                                r={active ? visR + 2 : visR}
-                                fill={
-                                  active
-                                    ? 'var(--rm-text-primary)'
-                                    : 'var(--rm-primary)'
-                                }
-                                stroke="var(--rm-surface)"
-                                strokeWidth={2}
-                                pointerEvents="none"
-                              />
-                            </g>
-                          )
+                  <div className={chartOnly ? 'absolute inset-0' : 'h-full'}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart
+                        data={chartRows}
+                        margin={{
+                          top: 8,
+                          right: CHART_MARGIN_RIGHT,
+                          left: 0,
+                          bottom: 0,
                         }}
-                        activeDot={false}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
+                      >
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          vertical={false}
+                          stroke="var(--rm-border-subtle)"
+                        />
+                        <XAxis
+                          dataKey="date"
+                          tick={{ fontSize: 12, fill: 'var(--rm-text-muted)' }}
+                          tickMargin={6}
+                        />
+                        <YAxis
+                          tick={{ fontSize: 12, fill: 'var(--rm-text-muted)' }}
+                          tickMargin={4}
+                          width={44}
+                          tickFormatter={(v: number) =>
+                            Number.isFinite(v)
+                              ? String(Math.round(v * 10) / 10)
+                              : ''
+                          }
+                        />
+                        <Line
+                          type="linear"
+                          dataKey="value"
+                          name={valueLabel}
+                          stroke="var(--rm-primary)"
+                          strokeWidth={2.5}
+                          connectNulls
+                          isAnimationActive={false}
+                          style={{ pointerEvents: 'none' }}
+                          dot={(props) => {
+                            const { cx, cy, index } = props
+                            if (cx == null || cy == null || index == null)
+                              return null
+                            const active = selectedIndex === index
+                            const hitR = isMobile ? 18 : 14
+                            // 点が多いときは小さくして、線の動きを見えるようにする
+                          const visR =
+                            points.length > 30 ? 3 : isMobile ? 6 : 5
+                            return (
+                              <g key={`dot-${index}`}>
+                                <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r={hitR}
+                                  fill="transparent"
+                                  style={{ cursor: 'pointer' }}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    if (isMobile)
+                                      setSelectedRecordId(
+                                        points[index]?.id ?? null,
+                                      )
+                                  }}
+                                />
+                                <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r={active ? visR + 2 : visR}
+                                  fill={
+                                    active
+                                      ? 'var(--rm-text-primary)'
+                                      : 'var(--rm-primary)'
+                                  }
+                                  stroke="var(--rm-surface)"
+                                  strokeWidth={2}
+                                  pointerEvents="none"
+                                />
+                              </g>
+                            )
+                          }}
+                          activeDot={false}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
 
-                <div className="@container" aria-live="polite">
+                <div
+                  className={`@container ${detailClassName}`}
+                  aria-live="polite"
+                >
                   {/* 点を選んでも下の表が動かないよう、選ぶ前から高さを空けておく */}
                   <div className="min-h-[4.25rem] @md:min-h-[2.75rem]">
                     {selectedPoint ? (
@@ -448,7 +476,7 @@ export function FolderTrendPanel({
         )}
       </section>
 
-      {!recordsLoading && storeSummaries.length > 0 && (
+      {!chartOnly && !recordsLoading && storeSummaries.length > 0 && (
         <PriceSummaryTable
           title="店別の単価"
           nameLabel="店"
@@ -479,7 +507,7 @@ function PointDetail({
   valueLabel: string
 }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-md bg-[var(--rm-primary-subtle)] px-3 py-2.5 text-sm">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-md bg-[var(--rm-surface-muted)] px-3 py-2.5 text-sm">
       <p className="w-full min-w-0 truncate font-bold @md:w-auto">
         <span className="rm-amount mr-3">{point.date}</span>
         {point.store}

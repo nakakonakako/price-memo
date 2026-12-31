@@ -49,6 +49,7 @@ import { getResumeSyncGeneration } from '@/lib/resumeSync'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
 import { useExternalCatalogRefresh } from '@/hooks/useExternalCatalogRefresh'
 import { isMissingTargetError } from '@/lib/appError'
+import { scrollToRecord } from '@/lib/scrollToRecord'
 import { toUserMessage } from '@/lib/userError'
 import {
   getCatalogRevisions,
@@ -831,25 +832,9 @@ export function FoldersPage({
       )
     : detailRecords
 
-  /** グラフで選んだ記録が一覧の外にあるときは、一覧だけを動かして見せる */
   const focusRecordFromChart = useCallback((recordId: string | null) => {
     setFocusedRecordId(recordId)
-    const list = recordListRef.current
-    if (!list || recordId == null || list.scrollHeight <= list.clientHeight) {
-      return
-    }
-    const row = list.querySelector(`[data-record-id="${CSS.escape(recordId)}"]`)
-    if (!row) return
-    const listRect = list.getBoundingClientRect()
-    const rowRect = row.getBoundingClientRect()
-    if (rowRect.top >= listRect.top && rowRect.bottom <= listRect.bottom) return
-    list.scrollTo({
-      top:
-        list.scrollTop +
-        (rowRect.top - listRect.top) -
-        (listRect.height - rowRect.height) / 2,
-      behavior: 'smooth',
-    })
+    scrollToRecord(recordListRef.current, recordId)
   }, [])
 
   const chartSelection = useMemo(
@@ -960,7 +945,19 @@ export function FoldersPage({
           className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 text-sm font-bold text-[var(--rm-text-secondary)] transition-colors hover:bg-[var(--rm-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
         >
           <ArrowUpDown aria-hidden="true" className="h-4 w-4" />
-          {SORT_LABELS[catalogSort]}
+          {/* 長いほうの幅を常に取り、切り替えても検索欄の幅を変えない */}
+          <span className="grid text-left">
+            {(['added', 'name'] as const).map((sort) => (
+              <span
+                key={sort}
+                className={`col-start-1 row-start-1 ${
+                  sort === catalogSort ? '' : 'invisible'
+                }`}
+              >
+                {SORT_LABELS[sort]}
+              </span>
+            ))}
+          </span>
         </button>
       </div>
 
@@ -1129,6 +1126,8 @@ export function FoldersPage({
                     folderId={detailFolder.id}
                     records={detailRecords}
                     selection={chartSelection}
+                    // 横に並ぶ幅では、右の一覧の枠だけで選んだ記録を示す
+                    detailClassName="split:hidden"
                     compact
                   />
                 </Suspense>

@@ -370,7 +370,8 @@ describe('ShoppingMemoPage mobile reorder', () => {
 
     await withListItemRectsAsync(async () => {
       const surface = cardGestureSurface('A')
-      await longPressDrag(surface, 280)
+      // 2行ぶん（88px × 2）下へ動かす
+      await longPressDrag(surface, 240 + 176)
 
       await waitFor(() => {
         expect(reorderMemoItems).toHaveBeenCalledWith(

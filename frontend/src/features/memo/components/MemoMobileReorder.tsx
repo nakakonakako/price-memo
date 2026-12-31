@@ -81,8 +81,10 @@ export function MemoMobileReorderProvider({
   } | null>(null)
   const insertBeforeIdRef = useRef<string | null | undefined>(undefined)
   const suppressClickUntilRef = useRef(0)
-  /** List-item viewport top captured at drag start (before compact layout). */
-  const scrollAnchorViewportTopRef = useRef<number | null>(null)
+  /** 低い表示にしたあと、つまんだ行が指の下に残るよう一覧を下げる量 */
+  const [listOffset, setListOffset] = useState(0)
+  /** それでも残った、指とつまんだ行の中心のずれ */
+  const fingerBiasRef = useRef(0)
 
   const setInsertTarget = useCallback(
     (next: string | null | undefined, draggedId = '') => {
@@ -117,7 +119,13 @@ export function MemoMobileReorderProvider({
         .get(draggedId)
         ?.getBoundingClientRect().top
       const scrolled = start == null || now == null ? 0 : now - start
-      return insertBeforeAt(slots, draggedId, y, scrolled)
+      return insertBeforeAt(
+        slots,
+        draggedId,
+        y - fingerBiasRef.current,
+        insertBeforeIdRef.current,
+        scrolled,
+      )
     },
     [],
   )
@@ -129,7 +137,7 @@ export function MemoMobileReorderProvider({
       setActiveId(null)
       setGesturePhase('idle')
       setActivePlaceholderHeight(null)
-      scrollAnchorViewportTopRef.current = null
+      setListOffset(0)
       setInsertTarget(undefined)
       setLiftPreview(null)
       suppressClickUntilRef.current = Date.now() + 400
@@ -144,7 +152,7 @@ export function MemoMobileReorderProvider({
     setActiveId(null)
     setGesturePhase('idle')
     setActivePlaceholderHeight(null)
-    scrollAnchorViewportTopRef.current = null
+    setListOffset(0)
     setInsertTarget(undefined)
     setLiftPreview(null)
     suppressClickUntilRef.current = Date.now() + 400
@@ -251,16 +259,17 @@ export function MemoMobileReorderProvider({
         setActivePlaceholderHeight(compactHeight)
       })
 
-      const anchorBefore = scrollAnchorViewportTopRef.current
-      const activeEl = itemElsRef.current.get(folderId)
-      if (anchorBefore != null && activeEl) {
-        const anchorAfter = activeEl.getBoundingClientRect().top
-        const scrollDelta = anchorAfter - anchorBefore
-        if (Math.abs(scrollDelta) >= 1) {
-          window.scrollBy({ top: scrollDelta, left: 0 })
-        }
-        scrollAnchorViewportTopRef.current = null
+      // 行が低くなると、つまんだ行が指から離れる。まずスクロールで戻し、
+      // 足りないぶんは一覧ごと下げて、上下どちらへも同じ感覚で動かせるようにする
+      const fingerGap = () => {
+        const rect = itemElsRef.current.get(folderId)?.getBoundingClientRect()
+        return rect ? clientY - (rect.top + rect.height / 2) : 0
       }
+      const gap = fingerGap()
+      if (Math.abs(gap) >= 1) window.scrollBy({ top: -gap, left: 0 })
+      const rest = fingerGap()
+      if (rest >= 1) flushSync(() => setListOffset(rest))
+      fingerBiasRef.current = fingerGap()
 
       // 全部の行が低い表示になり、スクロールも合わせたあとの位置を基準にする
       slotsRef.current = measureSlots(idsRef.current, itemElsRef.current)
@@ -277,12 +286,11 @@ export function MemoMobileReorderProvider({
       const rect = cardEl.getBoundingClientRect()
       const s = touchSessionRef.current
       s.dragActive = true
-      // つまんだ行は低い表示（40px）になるので、指がその中に収まるようにする
-      s.offsetY = Math.min(clientY - rect.top, 20)
+      // つまんだ行は低い表示（40px）になる。その真ん中を指に合わせる
+      s.offsetY = 20
       s.lastClientY = clientY
       s.height = rect.height
       s.width = rect.width
-      scrollAnchorViewportTopRef.current = rect.top
       flushSync(() => {
         setGesturePhase('dragging')
         setDragging(true)
@@ -677,7 +685,9 @@ export function MemoMobileReorderProvider({
               document.body,
             )
           : null}
-        {children}
+        <div style={listOffset === 0 ? undefined : { marginTop: listOffset }}>
+          {children}
+        </div>
       </CardGestureContext.Provider>
     </MobileReorderContext.Provider>
   )

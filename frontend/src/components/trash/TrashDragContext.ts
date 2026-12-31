@@ -10,7 +10,8 @@ export type TrashDragContextValue = {
   activeKind: TrashDragPayload['kind'] | null
   trashRef: React.RefObject<HTMLDivElement | null>
   beginDrag: (payload: TrashDragPayload) => void
-  moveDrag: (x: number, y: number) => void
+  /** itemCenterY は、つまんで動かしている行の中心 */
+  moveDrag: (x: number, y: number, itemCenterY: number) => void
   endDrag: (x: number, y: number) => void
   cancelDrag: () => void
   registerItem: (id: string, el: HTMLElement | null) => void
