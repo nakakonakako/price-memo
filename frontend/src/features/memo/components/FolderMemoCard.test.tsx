@@ -252,7 +252,6 @@ describe('FolderMemoCard BL-10 record flow', () => {
       target: { value: '250' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
 
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
@@ -298,7 +297,6 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '200' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -316,7 +314,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     )
   })
 
-  it('does not treat empty price as zero-yen trial (no record section without price)', () => {
+  it('does not treat empty price as zero-yen trial (cannot record without price)', () => {
     render(
       <FolderMemoCard
         folderId="f1"
@@ -332,9 +330,27 @@ describe('FolderMemoCard BL-10 record flow', () => {
     })
 
     expect(
-      (screen.getByRole('button', { name: '店を選んで記録' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: '記録する' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true)
+  })
+
+  it('does not record when Enter is pressed in the trial price', () => {
+    render(
+      <FolderMemoCard
+        folderId="f1"
+        folderName="牛乳"
+        records={sampleRecords}
+        onSaved={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByText('牛乳'))
+    // fireEvent は、既定の動作が止められると false を返す
+    for (const label of ['値段', '内容量']) {
+      expect(
+        fireEvent.keyDown(screen.getByLabelText(label), { key: 'Enter' }),
+      ).toBe(false)
+    }
   })
 
   it('allows zero-yen trial when price is explicitly 0', () => {
@@ -356,7 +372,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     })
 
     expect(
-      (screen.getByRole('button', { name: '店を選んで記録' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: '記録する' }) as HTMLButtonElement)
         .disabled,
     ).toBe(false)
   })
@@ -478,7 +494,6 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -496,7 +511,6 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
 
     await waitFor(() => {
       expect((screen.getByLabelText('record-store') as HTMLInputElement).value).toBe(
@@ -544,7 +558,6 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
 
     expect(screen.getByLabelText('record-store')).toBeTruthy()
     expect(recordStoreField).toHaveBeenCalled()
@@ -606,7 +619,6 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '新店' },
     })
@@ -718,7 +730,6 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '500' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -755,7 +766,6 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
