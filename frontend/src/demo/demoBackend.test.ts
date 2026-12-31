@@ -107,7 +107,7 @@ describe('demo backend, through the same API functions as the app', () => {
 
   it('reports a duplicate name and a missing target like the database does', async () => {
     const duplicate = await createFolder('牛乳').catch((err: unknown) => err)
-    expect(toUserMessage(duplicate)).toContain('同じ名前のフォルダ')
+    expect(toUserMessage(duplicate)).toContain('同じ名前の品目')
     const [first, second] = await listStores()
     const sameStore = await renameStore(first.id, second.name).catch(
       (err: unknown) => err,
