@@ -24,7 +24,9 @@ import {
 import {
   edgeScrollSpeed,
   isInteractiveReorderTarget,
+  isReorderGripTarget,
   shouldCancelLongPress,
+  startsGripDrag,
   MEMO_REORDER_LONG_PRESS_MS,
 } from './memoMobileReorderGesture'
 
@@ -89,6 +91,12 @@ export function MemoMobileReorderProvider({
   const fingerBiasRef = useRef(0)
   const edgeScrollFrameRef = useRef<number | null>(null)
 
+  // ドラッグ中に保存の関数が作り直されても、つまんでいる操作を取り消さない
+  const onCommitRef = useRef(onCommit)
+  useEffect(() => {
+    onCommitRef.current = onCommit
+  }, [onCommit])
+
   const setInsertTarget = useCallback(
     (next: string | null | undefined, draggedId = '') => {
       insertBeforeIdRef.current = next
@@ -131,9 +139,9 @@ export function MemoMobileReorderProvider({
       setLiftPreview(null)
       suppressClickUntilRef.current = Date.now() + 400
       if (before === undefined) return
-      await onCommit(draggedId, before)
+      await onCommitRef.current(draggedId, before)
     },
-    [onCommit, setInsertTarget],
+    [setInsertTarget],
   )
 
   const cancelDrag = useCallback(() => {
@@ -157,6 +165,7 @@ export function MemoMobileReorderProvider({
     lastClientY: 0,
     longPressTimer: null as ReturnType<typeof setTimeout> | null,
     dragActive: false,
+    fromGrip: false,
     offsetY: 0,
     height: 0,
     width: 0,
@@ -201,6 +210,7 @@ export function MemoMobileReorderProvider({
       lastClientY: 0,
       longPressTimer: null,
       dragActive: false,
+      fromGrip: false,
       offsetY: 0,
       height: 0,
       width: 0,
@@ -248,10 +258,10 @@ export function MemoMobileReorderProvider({
         '[data-memo-card-summary]',
       )
       const isExpanded = cardEl.querySelector('form') != null
-      // 開いている行は、見出しと単価だけに畳んで動かす
+      // 開いている行は、見出しと単価だけに畳んで動かす（2px は枠線のぶん）
       const height =
         isExpanded && summary
-          ? summary.getBoundingClientRect().height
+          ? summary.getBoundingClientRect().height + 2
           : rect.height
       const content = summary?.cloneNode(true) as HTMLElement | undefined
       content?.querySelectorAll('button').forEach((button) => button.remove())
@@ -364,6 +374,12 @@ export function MemoMobileReorderProvider({
       const dx = touch.clientX - s.startX
       const dy = touch.clientY - s.startY
 
+      if (!s.dragActive && s.cardEl && s.fromGrip && startsGripDrag(dx, dy)) {
+        // つまみは長押しを待たない。スクロールしない場所なので、動かせば並べ替え
+        clearLongPressTimer()
+        activateDragFromLongPress(s.folderId, s.cardEl, s.startY)
+      }
+
       if (!s.dragActive) {
         if (shouldCancelLongPress(dx, dy)) {
           cancelPendingLongPress()
@@ -426,6 +442,7 @@ export function MemoMobileReorderProvider({
     document.addEventListener('touchcancel', handlers.cancel, { capture: true })
     documentTouchTrackingRef.current = true
   }, [
+    activateDragFromLongPress,
     cancelActiveDrag,
     cancelPendingLongPress,
     clearLongPressTimer,
@@ -483,6 +500,7 @@ export function MemoMobileReorderProvider({
           lastClientY: touch.clientY,
           longPressTimer: null,
           dragActive: false,
+          fromGrip: isReorderGripTarget(e.target),
           offsetY: 0,
           height: 0,
           width: 0,
@@ -583,6 +601,16 @@ export function MemoMobileReorderProvider({
     detachDocumentTouchTracking,
     resetTouchSession,
   ])
+
+  // iPhone では、触れたあとに登録した touchmove でスクロールを止められず、
+  // ページが動いて並べ替えが取り消される。触れる前から登録しておく
+  useEffect(() => {
+    const holdPage = (e: TouchEvent) => {
+      if (touchSessionRef.current.dragActive && e.cancelable) e.preventDefault()
+    }
+    document.addEventListener('touchmove', holdPage, { passive: false })
+    return () => document.removeEventListener('touchmove', holdPage)
+  }, [])
 
   const requestStepMove = useCallback(
     (folderId: string, direction: 'up' | 'down' | 'start' | 'end') => {

@@ -187,8 +187,13 @@ function mockRect(el: HTMLElement, rect: Partial<DOMRect>) {
   vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(full)
 }
 
+// 日付の書き方はPCとスマホで違うので、id で探す
+function queryRecordRow(record: PriceRecord) {
+  return document.querySelector<HTMLElement>(`[data-record-id="${record.id}"]`)
+}
+
 function findRecordListItem(record: PriceRecord) {
-  const li = screen.getByText(record.recorded_at).closest('li')
+  const li = queryRecordRow(record)
   if (!li?.querySelector('button[aria-label="複製"]')) {
     throw new Error('record list item not found')
   }
@@ -318,7 +323,7 @@ describe('FoldersPage folder record delete', () => {
 
       await waitFor(() => expect(deleteRecord).toHaveBeenCalledWith(recordA.id))
       await waitFor(() =>
-        expect(screen.queryByText(recordA.recorded_at)).toBeNull(),
+        expect(queryRecordRow(recordA)).toBeNull(),
       )
       expect(findRecordListItem(recordB)).toBeTruthy()
       expect(
@@ -367,13 +372,13 @@ describe('FoldersPage folder record delete', () => {
       await waitFor(() => expect(findRecordListItem(recordA)).toBeTruthy())
       await deleteWithButton(recordA)
       await waitFor(() =>
-        expect(screen.queryByText(recordA.recorded_at)).toBeNull(),
+        expect(queryRecordRow(recordA)).toBeNull(),
       )
       first.unmount()
 
       render(<FoldersPage active />)
       await waitFor(() => expect(findRecordListItem(recordB)).toBeTruthy())
-      expect(screen.queryByText(recordA.recorded_at)).toBeNull()
+      expect(queryRecordRow(recordA)).toBeNull()
     })
   })
 
@@ -396,7 +401,7 @@ describe('FoldersPage folder record delete', () => {
 
       await waitFor(() => expect(deleteRecord).toHaveBeenCalledWith(recordB.id))
       await waitFor(() =>
-        expect(screen.queryByText(recordB.recorded_at)).toBeNull(),
+        expect(queryRecordRow(recordB)).toBeNull(),
       )
       expect(findRecordListItem(recordA)).toBeTruthy()
       expect(screen.getByRole('button', { name: '一覧へ戻る' })).toBeTruthy()

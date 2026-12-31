@@ -603,19 +603,24 @@ export function FolderMemoCard({
               >
                 <div
                   data-memo-card-summary
+                  // iPhone は触れた瞬間に文字を選べるかを決めるので、常に選べなくしておく
                   className={
                     isSplit
                       ? 'py-1 pr-1 pl-3'
-                      : 'px-2 pt-1.5 pb-2 lg:px-3 lg:py-2.5'
+                      : 'px-2 pt-1.5 pb-2 select-none [-webkit-touch-callout:none] lg:px-3 lg:py-2.5'
                   }
                 >
                   {isMobile ? (
                     <div className="space-y-0.5">
                       <div className="relative flex min-w-0 items-center gap-1">
-                        <GripVertical
+                        {/* 指で押せる広さを、見た目の幅を変えずに取る */}
+                        <span
+                          data-memo-grip
                           aria-hidden="true"
-                          className="h-5 w-5 shrink-0 text-[var(--rm-text-muted)]"
-                        />
+                          className="-my-1.5 -ml-2 flex h-11 w-7 shrink-0 touch-none items-center justify-end text-[var(--rm-text-muted)]"
+                        >
+                          <GripVertical className="h-5 w-5" />
+                        </span>
                         <div
                           data-memo-card-toggle
                           role="button"
