@@ -171,7 +171,7 @@ describe('TrendsPage resume sync', () => {
     await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(2))
     expect((basisSelect as HTMLSelectElement).value).toBe('per_unit')
     expect(screen.getByText('store-a').closest('tr')?.className).toContain(
-      'bg-stone-100',
+      'bg-[var(--rm-primary-subtle)]',
     )
   })
 

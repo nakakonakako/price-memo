@@ -55,7 +55,7 @@ export function parseRecordForm(
   const price = Number(form.price)
   const amount = Number(form.amount)
   if (!form.recorded_at) return '購入日を入力してください'
-  if (!form.store_name.trim()) return '店舗名を入力してください'
+  if (!form.store_name.trim()) return '店名を入力してください'
   if (!Number.isFinite(price) || price < 0) return '価格が不正です'
   if (!Number.isInteger(price)) return '価格は整数（円）で入力してください'
   if (!Number.isFinite(amount) || amount <= 0) return '数量が不正です'

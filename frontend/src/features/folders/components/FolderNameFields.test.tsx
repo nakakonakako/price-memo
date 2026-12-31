@@ -39,9 +39,9 @@ describe('FolderNameFields', () => {
     )
     expect(screen.getByRole('button', { name: '保存' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '取消' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '＋ 読み仮名を追加' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を追加' }))
     expect(screen.getByRole('textbox', { name: '読み仮名（任意）' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '＋ 読み仮名を追加' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '読み仮名を追加' })).toBeNull()
     expect(screen.getByRole('button', { name: '保存' })).toBeTruthy()
     const readingInput = screen.getByRole('textbox', {
       name: '読み仮名（任意）',
@@ -57,7 +57,7 @@ describe('FolderNameFields', () => {
       container.querySelectorAll(':scope > div > div.min-h-\\[2\\.125rem\\]')
     expect(layoutRows()).toHaveLength(1)
     const collapsedHeight = layoutRows()[0]?.getBoundingClientRect().height ?? 0
-    fireEvent.click(screen.getByRole('button', { name: '＋ 読み仮名を追加' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を追加' }))
     expect(layoutRows()).toHaveLength(1)
     const expandedHeight = layoutRows()[0]?.getBoundingClientRect().height ?? 0
     expect(expandedHeight).toBe(collapsedHeight)

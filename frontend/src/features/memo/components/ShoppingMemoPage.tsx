@@ -29,6 +29,13 @@ import {
   getCatalogRevisions,
   subscribeFolderDeleted,
 } from '@/lib/catalogSync'
+import { ListPlus } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { ErrorMessage } from '@/components/ui/ErrorMessage'
+import { LoadError } from '@/components/ui/LoadError'
+import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { useAuth } from '@/contexts/AuthContext'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
 import { useExternalCatalogRefresh } from '@/hooks/useExternalCatalogRefresh'
@@ -47,17 +54,6 @@ import {
 } from './MemoMobileReorder'
 import { useMemoItemReorder } from '../hooks/useMemoItemReorder'
 import { useTrashDrag } from '@/components/trash/TrashDragContext'
-
-const MEMO_PALETTES = [
-  'border-rose-200 bg-rose-50/90',
-  'border-amber-200 bg-amber-50/90',
-  'border-lime-200 bg-lime-50/90',
-  'border-sky-200 bg-sky-50/90',
-  'border-violet-200 bg-violet-50/90',
-  'border-teal-200 bg-teal-50/90',
-  'border-orange-200 bg-orange-50/90',
-  'border-fuchsia-200 bg-fuchsia-50/90',
-]
 
 const nameCollator = new Intl.Collator('ja', {
   numeric: true,
@@ -101,7 +97,7 @@ function MemoListEndMarker({ lastId }: { lastId: string | null }) {
   if (!dragging || dragOverTrash || activeKind !== 'memo-folder') return null
   if (insertBeforeId !== null) return null
   if (lastId != null && activeId === lastId) return null
-  return <div className="h-1 rounded-full bg-stone-800" aria-hidden />
+  return <div className="h-1 rounded-full bg-[var(--rm-primary)]" data-insert-marker aria-hidden />
 }
 
 export function ShoppingMemoPage({
@@ -127,6 +123,12 @@ export function ShoppingMemoPage({
   const [recordStoreCandidate, setRecordStoreCandidate] =
     useState<RecordStoreCandidate | null>(null)
   const [addOpen, setAddOpen] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
+  /** PCの右の枠に出す品目。未選択や削除後は先頭を出す */
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null)
+  const [detailContainer, setDetailContainer] = useState<HTMLElement | null>(
+    null,
+  )
   const cardRefs = useRef(new Map<string, HTMLElement>())
   const loadGenerationRef = useRef(0)
   const visibleLoadRef = useRef(createVisibleLoadTracker())
@@ -256,6 +258,7 @@ export function ShoppingMemoPage({
             : visible
         })
         setRecords(withoutTombstonedRecords(recordList))
+        setLoadFailed(false)
         return 'ok'
       } catch (err) {
         if (
@@ -268,6 +271,7 @@ export function ShoppingMemoPage({
         setError((current) =>
           opts?.preserveError && current ? current : message,
         )
+        if (!opts?.silent) setLoadFailed(true)
         return 'error'
       } finally {
         if (opts?.silent) {
@@ -634,6 +638,7 @@ export function ShoppingMemoPage({
   const putOnMemo = useCallback(
     async (folder: PriceFolder) => {
       const item = await addMemoItem(folder.id)
+      setSelectedFolderId(folder.id)
       invalidateInFlightLoads()
       try {
         await mergeFolderRecords(folder.id)
@@ -652,6 +657,10 @@ export function ShoppingMemoPage({
     },
     [applyMemoItemLocally, invalidateInFlightLoads, mergeFolderRecords],
   )
+
+  const selectedId = memoItems.some((m) => m.folder_id === selectedFolderId)
+    ? selectedFolderId
+    : (memoItems[0]?.folder_id ?? null)
 
   const addFolderToMemo = async (folder: PriceFolder) => {
     setMutating(true)
@@ -719,6 +728,7 @@ export function ShoppingMemoPage({
     setError(null)
     try {
       await removeMemoItem(folderId)
+      toast.success('メモから外しました。記録は残っています')
       refreshAfterMemoMutation()
       setMemoItems((prev) => prev.filter((m) => m.folder_id !== folderId))
       setRecords((prev) => prev.filter((r) => r.folder_id !== folderId))
@@ -764,7 +774,7 @@ export function ShoppingMemoPage({
   }
 
   const memoList = (
-    <ul className="space-y-2">
+    <ul className="divide-y divide-[var(--rm-border-subtle)]">
       {memoItems.map((item, index) => (
         <FolderMemoCard
           key={item.id}
@@ -772,7 +782,6 @@ export function ShoppingMemoPage({
           folderName={item.folder.name}
           records={byFolder.get(item.folder_id) ?? []}
           recordStoreCandidate={recordStoreCandidate}
-          colorClass={MEMO_PALETTES[index % MEMO_PALETTES.length]}
           forceOpen={focusFolderId === item.folder_id}
           onForceOpenHandled={clearFocusFolder}
           rootRef={(el) => {
@@ -785,6 +794,9 @@ export function ShoppingMemoPage({
           mobileReorderIndex={index}
           mobileReorderTotal={memoItems.length}
           onRemoveFromMemo={() => void removeFromMemo(item.folder_id)}
+          detailContainer={isMobile ? undefined : detailContainer}
+          selected={!isMobile && selectedId === item.folder_id}
+          onSelect={() => setSelectedFolderId(item.folder_id)}
           onOpenFolder={
             onOpenFolder ? () => onOpenFolder(item.folder_id) : undefined
           }
@@ -803,24 +815,38 @@ export function ShoppingMemoPage({
     </ul>
   )
 
+  const showDetail = !isMobile && memoItems.length > 0
+  const addButton = (
+    <Button
+      onClick={() => setAddOpen((v) => !v)}
+      className="select-none [-webkit-touch-callout:none]"
+      aria-expanded={addOpen}
+    >
+      <ListPlus aria-hidden="true" className="h-4 w-4" />
+      メモを追加
+    </Button>
+  )
+
   const page = (
-      <section className="space-y-4 pb-44 lg:pb-4">
+    <div
+      className={
+        showDetail
+          ? 'grid h-[calc(100dvh-3rem)] grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_26rem] gap-5'
+          : ''
+      }
+    >
+      <section
+        className={`rm-card flex min-h-0 flex-col gap-3 p-3 sm:p-4 ${showDetail ? '' : 'lg:min-h-[calc(100dvh-3rem)]'}`}
+      >
         <MemoMobileReorderLiveRegion message={reorderAnnouncement} />
         <ScrollToTopButton />
-        <button
-          type="button"
-          onClick={() => setAddOpen((v) => !v)}
-          className="inline-flex select-none items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-800 [-webkit-touch-callout:none] hover:bg-stone-50"
-          aria-expanded={addOpen}
-        >
-          <span className="text-base leading-none" aria-hidden>
-            ＋
-          </span>
-          メモを追加
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">買い物メモ</h2>
+          {addButton}
+        </div>
 
         {addOpen && (
-          <div className="space-y-2 rounded-lg border border-stone-200 bg-white/80 p-3">
+          <div className="space-y-2 rounded-[var(--rm-radius-card)] bg-[var(--rm-surface-muted)] p-3">
             <form
               onSubmit={(e) => void handleCreate(e)}
               className="flex flex-col gap-2 sm:flex-row"
@@ -838,11 +864,12 @@ export function ShoppingMemoPage({
                     setNewName(value)
                   }}
                   placeholder="品目名（例: 鶏むね / 牛乳）"
+                  aria-label="品目名"
                   autoComplete="off"
                   autoCorrect="off"
                   autoCapitalize="off"
                   spellCheck={false}
-                  className="min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500"
+                  className="min-w-0 flex-1 rm-field px-3 py-2 text-sm"
                   disabled={interactionsLocked}
                   autoFocus
                 />
@@ -854,34 +881,33 @@ export function ShoppingMemoPage({
                     type="button"
                     onClick={() => setReadingExpanded(true)}
                     disabled={interactionsLocked || readingExpanded}
-                    className="shrink-0 rounded-md border border-stone-300 px-2 text-xs text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                    className="shrink-0 rounded-md border border-[var(--rm-border)] px-2 text-xs text-[var(--rm-text-secondary)] hover:bg-[var(--rm-surface-subtle)] disabled:opacity-50"
                   >
                     + 読み仮名
                   </button>
                 )}
               </div>
-              <button
+              <Button
                 type="submit"
                 disabled={interactionsLocked || !newName.trim()}
-                className="shrink-0 rounded-md bg-stone-900 px-4 py-2 text-sm text-white hover:bg-stone-800 disabled:opacity-50"
               >
                 追加
-              </button>
+              </Button>
             </form>
             {newName.trim() && pickableFolders.length > 0 ? (
-              <ul className="max-h-48 divide-y divide-stone-100 overflow-y-auto rounded-md border border-stone-200 bg-white">
+              <ul className="max-h-48 divide-y divide-[var(--rm-border-subtle)] overflow-y-auto rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)]">
                 {pickableFolders.map((f) => (
                   <li key={f.id}>
                     <button
                       type="button"
                       disabled={interactionsLocked}
                       onClick={() => void addFolderToMemo(f)}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-stone-50 disabled:opacity-50"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-[var(--rm-surface-subtle)] disabled:opacity-50"
                     >
-                      <span className="min-w-0 truncate font-medium text-stone-900">
+                      <span className="min-w-0 truncate font-bold text-[var(--rm-text-primary)]">
                         {f.name}
                       </span>
-                      <span className="shrink-0 text-xs text-stone-500">
+                      <span className="shrink-0 text-xs text-[var(--rm-text-muted)]">
                         メモに追加
                       </span>
                     </button>
@@ -899,34 +925,36 @@ export function ShoppingMemoPage({
                 autoCapitalize="off"
                 spellCheck={false}
                 disabled={interactionsLocked}
-                className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500"
+                className="w-full rm-field px-3 py-2 text-sm"
               />
             ) : allFolders.length > 0 && foldersForPick.length === 0 ? (
-              <p className="text-center text-sm text-stone-500">
+              <p className="text-center text-sm text-[var(--rm-text-muted)]">
                 追加できるフォルダはありません
               </p>
             ) : newName.trim() ? (
               foldersForPick.length > 0 ? (
-                <p className="text-center text-sm text-stone-500">
+                <p className="text-center text-sm text-[var(--rm-text-muted)]">
                   一致するフォルダがありません。
                 </p>
               ) : null
-            ) : null}
+            ) : (
+              <p className="text-sm text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
+                登録済みのフォルダは候補に出ます。新しい名前は、そのまま追加できます。
+              </p>
+            )}
           </div>
         )}
 
-        {error && (
-          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        {error && !loadFailed && <ErrorMessage>{error}</ErrorMessage>}
 
         {isLoading ? (
-          <p className="text-sm text-stone-500">読み込み中...</p>
+          <LoadingMessage />
+        ) : loadFailed ? (
+          <LoadError onRetry={() => void load()} />
         ) : memoItems.length === 0 ? (
-          <p className="rounded-md border border-dashed border-stone-300 bg-white/60 px-4 py-8 text-center text-sm text-stone-500">
-            まだメモがありません
-          </p>
+          <EmptyState title="まだメモがありません">
+            買う予定の品目を「メモを追加」で並べておくと、店頭の値段を前の記録と比べられます。
+          </EmptyState>
         ) : isMobile ? (
           <>
             <MemoMobileReorderProvider
@@ -941,9 +969,22 @@ export function ShoppingMemoPage({
             </MemoMobileReorderProvider>
           </>
         ) : (
-          memoList
+          <div className="-mx-4 min-h-0 flex-1 overflow-y-auto border-t border-[var(--rm-border-subtle)]">
+            {memoList}
+          </div>
         )}
       </section>
+      {showDetail && (
+        <div className="relative min-h-0">
+          <section
+            ref={setDetailContainer}
+            aria-label="値段の比較"
+            className="rm-card rm-scrollbar-stable h-full overflow-y-auto p-5"
+          />
+          <MemoTrashZone />
+        </div>
+      )}
+    </div>
   )
 
   if (isMobile) {
@@ -951,10 +992,9 @@ export function ShoppingMemoPage({
   }
 
   return (
-    <TrashDragProvider onDragEnd={handleDragEnd} trashPlacement="external">
+    <TrashDragProvider onDragEnd={handleDragEnd}>
       <MemoListRegistrar ids={dragIds} />
       {page}
-      <MemoTrashZone />
     </TrashDragProvider>
   )
 }

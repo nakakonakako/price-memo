@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CloseIcon } from '@/components/icons/CloseIcon'
+import { Plus, X } from 'lucide-react'
 
 type Props = {
   name: string
@@ -13,7 +13,7 @@ type Props = {
 }
 
 const fieldClass =
-  'min-w-0 w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-stone-500 disabled:opacity-50'
+  'min-w-0 w-full rm-field px-3 py-2 text-sm disabled:opacity-50'
 
 const rowSecondaryMinH = 'min-h-[2.125rem]'
 
@@ -40,9 +40,7 @@ export function FolderNameFields({
         disabled={disabled}
       />
       <div className={`flex min-w-0 items-center gap-1 ${rowSecondaryMinH}`}>
-        <div
-          className={`flex min-w-0 flex-1 items-center ${rowSecondaryMinH}`}
-        >
+        <div className={`flex min-w-0 flex-1 items-center ${rowSecondaryMinH}`}>
           {readingExpanded ? (
             <div className={`relative min-w-0 flex-1 ${rowSecondaryMinH}`}>
               <input
@@ -60,9 +58,9 @@ export function FolderNameFields({
                   onClick={() => onReadingChange('')}
                   disabled={disabled}
                   aria-label="読み仮名をクリア"
-                  className="absolute right-0.5 top-1/2 inline-flex h-7 w-7 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-stone-600 hover:bg-white/70 disabled:opacity-50"
+                  className="absolute right-0.5 top-1/2 inline-flex h-7 w-7 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-[var(--rm-text-secondary)] hover:bg-[var(--rm-surface-muted)] disabled:opacity-50"
                 >
-                  <CloseIcon className="h-3.5 w-3.5" />
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               ) : null}
             </div>
@@ -71,9 +69,10 @@ export function FolderNameFields({
               type="button"
               onClick={() => onReadingExpandedChange(true)}
               disabled={disabled}
-              className="shrink-0 rounded-md px-2 py-1.5 text-xs text-stone-600 hover:bg-white/70 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm font-bold text-[var(--rm-primary)] hover:bg-[var(--rm-surface-muted)] disabled:opacity-50"
             >
-              ＋ 読み仮名を追加
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              読み仮名を追加
             </button>
           )}
         </div>

@@ -258,7 +258,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
       target: { value: '記録店' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: '統計に残す' }))
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
 
     await waitFor(() => {
       expect(createRecord).toHaveBeenCalledWith(
@@ -302,7 +302,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '統計に残す' }))
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
 
     await waitFor(() => {
       expect(createRecord).toHaveBeenCalled()
@@ -482,7 +482,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '統計に残す' }))
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
 
     await waitFor(() => {
       expect(createRecord).toHaveBeenCalled()
@@ -554,7 +554,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     expect(compareProps?.allowRegister).toBe(false)
     expect(compareProps?.clearable).toBe(true)
     expect(compareProps?.clearAriaLabel).toBe('比較店舗をクリア')
-    expect(compareProps?.placeholder).toBe('全店舗の記録と比較')
+    expect(compareProps?.placeholder).toBe('すべての店の記録と比較')
 
     const recordProps = recordStoreField.mock.calls.at(-1)?.[0]
     expect(recordProps?.candidateNames).toBeUndefined()
@@ -610,7 +610,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '新店' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '統計に残す' }))
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
 
     await waitFor(() => {
       expect(compareStoreField.mock.calls.at(-1)?.[0].candidateNames).toEqual([
@@ -763,5 +763,54 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     expect(
       screen.queryByRole('button', { name: '比較店舗をクリア' }),
     ).toBeNull()
+  })
+})
+
+describe('FolderMemoCard list and detail side by side', () => {
+  function Harness({ onSelect }: { onSelect: () => void }) {
+    const [container, setContainer] = useState<HTMLElement | null>(null)
+    const [selected, setSelected] = useState(true)
+    return (
+      <>
+        <FolderMemoCard
+          folderId="f1"
+          folderName="牛乳"
+          records={[]}
+          onSaved={vi.fn()}
+          detailContainer={container}
+          selected={selected}
+          onSelect={() => {
+            onSelect()
+            setSelected(true)
+          }}
+        />
+        <section aria-label="詳細" ref={setContainer} />
+        <button type="button" onClick={() => setSelected(false)}>
+          別の品目
+        </button>
+      </>
+    )
+  }
+
+  beforeEach(() => {
+    useMediaQuery.mockReturnValue(false)
+  })
+  afterEach(cleanup)
+
+  it('shows the form in the detail pane, outside the draggable row, and keeps the draft', () => {
+    const onSelect = vi.fn()
+    render(<Harness onSelect={onSelect} />)
+
+    const price = screen.getByLabelText('値段') as HTMLInputElement
+    expect(screen.getByLabelText('詳細').contains(price)).toBe(true)
+    expect(screen.getByTestId('draggable').contains(price)).toBe(false)
+    fireEvent.change(price, { target: { value: '250' } })
+
+    fireEvent.click(screen.getByRole('button', { name: '別の品目' }))
+    expect(screen.queryByLabelText('値段')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('draggable'))
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect((screen.getByLabelText('値段') as HTMLInputElement).value).toBe('250')
   })
 })

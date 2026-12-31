@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import { Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { DateInput } from '@/components/DateInput'
 import { FolderField } from '@/components/FolderField'
 import { StoreField } from '@/components/StoreField'
@@ -45,6 +48,8 @@ type Props = {
   mobilePriceBeforeQuantity?: boolean
   onSubmit: (input: PriceRecordInput) => void | Promise<void>
   onCancel?: () => void
+  /** 編集中の記録を消す。確認は呼び出し側で出す */
+  onDelete?: () => void
 }
 
 export function RecordForm({
@@ -61,6 +66,7 @@ export function RecordForm({
   mobilePriceBeforeQuantity = false,
   onSubmit,
   onCancel,
+  onDelete,
 }: Props) {
   const isEdit = mode === 'edit'
   const [folderSelection, setFolderSelection] = useState({
@@ -95,8 +101,12 @@ export function RecordForm({
     Number.isFinite(previewAmount) &&
     previewAmount > 0
 
+  const previewPerHundred = showPreview
+    ? perHundredPrice(previewPrice, previewAmount, form.unit)
+    : null
+
   const fieldClass =
-    'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500'
+    'w-full rm-field px-3 py-2 text-sm'
 
   const amountUnitFields = (
     <UnitField
@@ -110,7 +120,7 @@ export function RecordForm({
         <>
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
             <label className="block space-y-1">
-              <span className="text-xs text-stone-500">数量</span>
+              <span className="text-sm text-[var(--rm-text-secondary)]">内容量</span>
               <input
                 type="number"
                 inputMode="decimal"
@@ -126,7 +136,7 @@ export function RecordForm({
               />
             </label>
             <label className="block min-w-0 space-y-1">
-              <span className="text-xs text-stone-500">単位</span>
+              <span className="text-sm text-[var(--rm-text-secondary)]">単位</span>
               {select}
             </label>
           </div>
@@ -138,7 +148,7 @@ export function RecordForm({
 
   const priceField = (
     <label className="block space-y-1">
-      <span className="text-xs text-stone-500">値段（円）</span>
+      <span className="text-sm text-[var(--rm-text-secondary)]">値段（円）</span>
       <input
         type="number"
         inputMode="numeric"
@@ -156,7 +166,7 @@ export function RecordForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (folderPicker != null && !resolvedFolderId) {
-      setFormError('品目（フォルダ）を選択または作成してください。')
+      setFormError('品目を選ぶか、新しく作ってください。')
       return
     }
     const formForSubmit = storeFixed
@@ -179,7 +189,7 @@ export function RecordForm({
     <div className="space-y-3" data-edit-surface>
       {isEdit && folderOptions && folderOptions.length > 0 ? (
         <label className="block space-y-1">
-          <span className="text-xs text-stone-500">品目（フォルダ）</span>
+          <span className="text-sm text-[var(--rm-text-secondary)]">品目</span>
           <select
             className={fieldClass}
             value={selectedFolderId}
@@ -202,21 +212,19 @@ export function RecordForm({
         !storeFixed &&
         !folderPicker &&
         resolvedFolderLabel && (
-          <p className="text-sm text-stone-600">
-            フォルダ:{' '}
-            <span className="font-medium text-stone-900">
+          <p className="text-sm text-[var(--rm-text-secondary)]">
+            品目{' '}
+            <span className="font-bold text-[var(--rm-text-primary)]">
               {resolvedFolderLabel}
             </span>
           </p>
         )
       )}
 
-      {!isEdit && <h3 className="text-sm font-medium text-stone-800">新規レコード</h3>}
-
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block min-w-0 space-y-1">
-            <span className="text-xs text-stone-500">購入日</span>
+            <span className="text-sm text-[var(--rm-text-secondary)]">購入日</span>
             <DateInput
               wrapClassName="px-3"
               value={form.recorded_at}
@@ -229,7 +237,7 @@ export function RecordForm({
           </label>
           {folderPicker ? (
             <label className="block min-w-0 space-y-1">
-              <span className="text-xs text-stone-500">品目（フォルダ）</span>
+              <span className="text-sm text-[var(--rm-text-secondary)]">品目</span>
               <FolderField
                 folders={folderPicker.folders}
                 folderId={folderPicker.folderId}
@@ -242,7 +250,7 @@ export function RecordForm({
             </label>
           ) : !storeFixed ? (
             <label className="block min-w-0 space-y-1">
-              <span className="text-xs text-stone-500">店舗</span>
+              <span className="text-sm text-[var(--rm-text-secondary)]">店</span>
               <StoreField
                 value={form.store_name}
                 onChange={(store_name) =>
@@ -271,7 +279,7 @@ export function RecordForm({
         </div>
 
         <label className="block space-y-1">
-          <span className="text-xs text-stone-500">メモ（任意）</span>
+          <span className="text-sm text-[var(--rm-text-secondary)]">補足（任意）</span>
           <input
             type="text"
             className={fieldClass}
@@ -282,51 +290,38 @@ export function RecordForm({
         </label>
 
         {showPreview && (
-          <p className="text-sm text-stone-700">
+          <p className="rm-amount rounded-md bg-[var(--rm-surface-muted)] px-3 py-2 text-sm text-[var(--rm-text-secondary)]">
             単価{' '}
-            <span className="font-medium">
-              {formatYen(unitPrice(previewPrice, previewAmount) ?? 0, 2)}/
-              {unitLabel(form.unit)}
+            <span className="font-bold text-[var(--rm-text-primary)]">
+              {previewPerHundred != null
+                ? `${formatYen(previewPerHundred, 1)} / 100${unitLabel(form.unit)}`
+                : `${formatYen(unitPrice(previewPrice, previewAmount) ?? 0, 2)} / ${unitLabel(form.unit)}`}
             </span>
-            {perHundredPrice(previewPrice, previewAmount, form.unit) != null && (
-              <>
-                {' '}
-                · 100{unitLabel(form.unit)}あたり{' '}
-                <span className="font-medium">
-                  {formatYen(
-                    perHundredPrice(previewPrice, previewAmount, form.unit)!,
-                    1,
-                  )}
-                </span>
-              </>
-            )}
           </p>
         )}
 
-        {formError && (
-          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {formError}
-          </p>
-        )}
+        {formError && <ErrorMessage>{formError}</ErrorMessage>}
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-md bg-stone-900 px-4 py-2 text-sm text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            {busy ? '保存中...' : resolvedSubmitLabel}
-          </button>
-          {onCancel && (
-            <button
-              type="button"
-              onClick={onCancel}
+        <div className="flex flex-wrap justify-end gap-3 pt-1">
+          {onDelete && (
+            <Button
+              variant="danger"
+              onClick={onDelete}
               disabled={busy}
-              className="rounded-md px-4 py-2 text-sm text-stone-600 hover:bg-stone-100"
+              className="mr-auto"
             >
-              キャンセル
-            </button>
+              <Trash2 aria-hidden="true" className="h-4 w-4" />
+              削除
+            </Button>
           )}
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel} disabled={busy}>
+              キャンセル
+            </Button>
+          )}
+          <Button type="submit" disabled={busy}>
+            {busy ? '保存中...' : resolvedSubmitLabel}
+          </Button>
         </div>
       </form>
     </div>

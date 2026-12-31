@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { CloseIcon } from '@/components/icons/CloseIcon'
+import { ChevronDown } from 'lucide-react'
+import { ErrorMessage } from '@/components/ui/ErrorMessage'
+import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
 import { useExternalCatalogRefresh } from '@/hooks/useExternalCatalogRefresh'
 import { getCurrentAuthUserId } from '@/lib/authIdentity'
@@ -37,8 +39,6 @@ type Props = {
   records?: PriceRecord[]
   recordsLoading?: boolean
   compact?: boolean
-  /** PC folder split panel: icon button to close without using the chart toggle. */
-  onRequestClose?: () => void
   /** Trends tab keep-alive: refetch records on app resume without remounting. */
   resumeSyncActive?: boolean
 }
@@ -48,7 +48,6 @@ export function FolderTrendPanel({
   records: recordsProp,
   recordsLoading: recordsLoadingProp,
   compact = false,
-  onRequestClose,
   resumeSyncActive = false,
 }: Props) {
   const isMobile = useMediaQuery('(max-width: 1023px)')
@@ -69,9 +68,9 @@ export function FolderTrendPanel({
   const CHART_MARGIN_RIGHT = 8
   /** Reserves one line so chart position stays stable when toggling store filter. */
   const storeFilterSlotClass =
-    'flex w-full min-h-[2.25rem] items-center text-sm text-stone-600'
+    'flex w-full min-h-[1.75rem] items-center text-sm text-[var(--rm-text-secondary)]'
   /** Reserves space for PointDetail including a wrapped store name (2 lines). */
-  const detailSlotClass = 'flex min-h-[7rem] flex-col justify-end'
+  const detailSlotClass = 'min-h-[6rem] lg:min-h-[2.75rem]'
 
   const usesExternalRecords = recordsProp !== undefined
   const fetchGenerationRef = useRef(0)
@@ -99,7 +98,7 @@ export function FolderTrendPanel({
       ) {
         return
       }
-      setFetchError(toUserMessage(err, 'レコードの取得に失敗しました。'))
+      setFetchError(toUserMessage(err, '記録の取得に失敗しました。'))
     } finally {
       if (generation === fetchGenerationRef.current) {
         setFetchLoading(false)
@@ -215,14 +214,10 @@ export function FolderTrendPanel({
       : `円/${unitLabel(unit)}`
 
   const fieldClass =
-    'w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-stone-500'
+    'w-full rm-field px-2.5 py-2 text-sm lg:w-auto lg:min-w-20 lg:py-1'
 
   const skipped = records.filter((r) => r.unit !== unit).length
   const chartHeight = compact ? 220 : 320
-  const useStoreCards = compact || isMobile
-
-  const basisLabel =
-    effectiveBasis === 'per_100' ? '100単位あたり' : '単位あたり'
 
   const handleChartMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     if (isMobile || points.length === 0) return
@@ -242,8 +237,8 @@ export function FolderTrendPanel({
 
   const filterControls = (
     <>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-stone-500">単位</span>
+      <label className="block space-y-1 lg:flex lg:items-center lg:gap-2 lg:space-y-0">
+        <span className="shrink-0 text-sm text-[var(--rm-text-secondary)]">単位</span>
         <select
           className={fieldClass}
           value={unit}
@@ -261,57 +256,40 @@ export function FolderTrendPanel({
           ))}
         </select>
       </label>
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-stone-500">表示</span>
+      <label className="block space-y-1 lg:flex lg:items-center lg:gap-2 lg:space-y-0">
+        <span className="shrink-0 text-sm text-[var(--rm-text-secondary)]">表示</span>
         <select
           className={fieldClass}
           value={effectiveBasis}
           onChange={(e) => setBasis(e.target.value as PriceBasis)}
           disabled={!supportsPerHundred(unit)}
         >
-          <option value="per_unit">単位あたり</option>
+          <option value="per_unit">1{unitLabel(unit)}あたり</option>
           {supportsPerHundred(unit) && (
-            <option value="per_100">100単位あたり</option>
+            <option value="per_100">100{unitLabel(unit)}あたり</option>
           )}
         </select>
       </label>
     </>
   )
 
-  const showPanelClose = Boolean(onRequestClose && !isMobile)
-
   return (
-    <div className="space-y-3 rounded-lg border border-stone-200 bg-white/80 p-3 shadow-sm">
-      {showPanelClose && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            aria-label="値段推移を閉じる"
-            title="値段推移を閉じる"
-            onClick={onRequestClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-600 hover:bg-stone-50"
-          >
-            <CloseIcon />
-          </button>
-        </div>
-      )}
+    <div className={compact ? 'space-y-3' : 'rm-card space-y-3 p-3'}>
       {isMobile ? (
         <div>
           <button
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm text-stone-800"
+className="inline-flex min-h-11 items-center gap-2 rounded-md border border-[var(--rm-border)] bg-[var(--rm-surface)] px-3 text-sm font-bold text-[var(--rm-text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
             aria-expanded={filtersOpen}
           >
             <span>
-              {unitLabel(unit)} · {basisLabel}
+              {valueLabel}で表示
             </span>
-            <span
-              className={`text-stone-400 transition-transform ${filtersOpen ? 'rotate-180' : ''}`}
-              aria-hidden
-            >
-              ▾
-            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-4 w-4 transition-transform ${filtersOpen ? 'rotate-180' : ''}`}
+            />
           </button>
           {filtersOpen && (
             <div className="mt-2 grid grid-cols-2 gap-2">{filterControls}</div>
@@ -319,28 +297,24 @@ export function FolderTrendPanel({
         </div>
       ) : (
         <div
-          className={`grid gap-2 ${compact ? 'grid-cols-2' : 'sm:grid-cols-3'}`}
+          className="flex flex-wrap items-center gap-x-4 gap-y-2"
         >
           {filterControls}
         </div>
       )}
 
-      {error && (
-        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
 
       {recordsLoading ? (
-        <p className="text-sm text-stone-500">読み込み中...</p>
+        <LoadingMessage />
       ) : allPoints.length === 0 ? (
-        <p className="rounded-md border border-dashed border-stone-300 bg-stone-50/80 px-3 py-6 text-center text-sm text-stone-500">
-          この条件のレコードがありません。
+        <p className="rounded-md border border-dashed border-[var(--rm-border)] bg-[var(--rm-surface-subtle)] px-3 py-6 text-center text-sm text-[var(--rm-text-muted)]">
+          まだ記録がありません。
         </p>
       ) : (
         <>
           {skipped > 0 && (
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-[var(--rm-text-muted)]">
               単位が異なる {skipped} 件はグラフから除外しています。
             </p>
           )}
@@ -349,7 +323,7 @@ export function FolderTrendPanel({
             {activeStoreFilter ? (
               <p className="flex min-w-0 flex-1 items-center gap-2">
                 <span className="min-w-0 truncate">
-                  <span className="font-medium text-stone-900">
+                  <span className="font-bold text-[var(--rm-text-primary)]">
                     「{activeStoreFilter}」
                   </span>
                   の記録を表示中
@@ -360,23 +334,25 @@ export function FolderTrendPanel({
                     setSelectedStore(null)
                     setSelectedRecordId(null)
                   }}
-                  className="shrink-0 text-stone-500 underline hover:text-stone-800"
+                  className="shrink-0 text-[var(--rm-text-muted)] underline hover:text-[var(--rm-text-primary)]"
                 >
                   すべて表示
                 </button>
               </p>
-            ) : null}
+            ) : (
+              <p>すべての店の推移（{valueLabel}）</p>
+            )}
           </div>
 
           {points.length === 0 ? (
-            <p className="rounded-md border border-dashed border-stone-300 bg-stone-50/80 px-3 py-6 text-center text-sm text-stone-500">
-              この店舗の記録がありません。
+            <p className="rounded-md border border-dashed border-[var(--rm-border)] bg-[var(--rm-surface-subtle)] px-3 py-6 text-center text-sm text-[var(--rm-text-muted)]">
+              この店の記録がありません。
             </p>
           ) : (
             <>
               <div
                 ref={chartWrapRef}
-                className="w-full rounded-md border border-stone-200 bg-white/70 p-2"
+                className="w-full rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] p-2"
                 style={{ height: chartHeight }}
                 onMouseMove={handleChartMouseMove}
                 onClick={() => {
@@ -391,15 +367,15 @@ export function FolderTrendPanel({
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke="#e7e5e4"
+                      stroke="var(--rm-border-subtle)"
                     />
                     <XAxis
                       dataKey="date"
-                      tick={{ fontSize: 10, fill: '#78716c' }}
+                      tick={{ fontSize: 12, fill: 'var(--rm-text-muted)' }}
                       tickMargin={6}
                     />
                     <YAxis
-                      tick={{ fontSize: 10, fill: '#78716c' }}
+                      tick={{ fontSize: 12, fill: 'var(--rm-text-muted)' }}
                       tickMargin={4}
                       width={44}
                       tickFormatter={(v: number) =>
@@ -410,7 +386,7 @@ export function FolderTrendPanel({
                       type="linear"
                       dataKey="value"
                       name={valueLabel}
-                      stroke="#1c1917"
+                      stroke="var(--rm-primary)"
                       strokeWidth={2.5}
                       connectNulls
                       isAnimationActive={false}
@@ -438,8 +414,8 @@ export function FolderTrendPanel({
                               cx={cx}
                               cy={cy}
                               r={active ? visR + 2 : visR}
-                              fill={active ? '#0f766e' : '#1c1917'}
-                              stroke="#ffffff"
+                              fill={active ? 'var(--rm-text-primary)' : 'var(--rm-primary)'}
+                              stroke="var(--rm-surface)"
                               strokeWidth={2}
                               pointerEvents="none"
                             />
@@ -455,7 +431,13 @@ export function FolderTrendPanel({
               <div className={detailSlotClass} aria-live="polite">
                 {selectedPoint ? (
                   <PointDetail point={selectedPoint} valueLabel={valueLabel} />
-                ) : null}
+                ) : (
+                  <p className="text-sm text-[var(--rm-text-muted)]">
+                    {isMobile
+                      ? '点を押すと、その日の値段と店が出ます。'
+                      : 'グラフにマウスを重ねると、その日の値段と店が出ます。'}
+                  </p>
+                )}
               </div>
             </>
           )}
@@ -467,9 +449,6 @@ export function FolderTrendPanel({
               setSelectedStore(store)
               setSelectedRecordId(null)
             }}
-            compact={compact}
-            useCards={useStoreCards}
-            isMobile={isMobile}
           />
         </>
       )}
@@ -485,17 +464,18 @@ function PointDetail({
   valueLabel: string
 }) {
   return (
-    <div className="rounded-md border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm">
-      <p className="font-medium text-stone-900">
-        {point.date} · {point.store}
+    <div className="rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface-subtle)] px-3 py-2.5 text-sm lg:flex lg:items-baseline lg:gap-4">
+      <p className="min-w-0 truncate font-bold text-[var(--rm-text-primary)]">
+        <span className="rm-amount mr-3">{point.date}</span>
+        {point.store}
       </p>
-      <p className="mt-1 font-semibold tabular-nums text-stone-900">
+      <p className="mt-1 font-bold tabular-nums lg:order-3 lg:mt-0 text-[var(--rm-text-primary)]">
         {formatYen(point.value, 2)}
-        <span className="ml-1 text-xs font-normal text-stone-500">
+        <span className="ml-1 text-xs font-normal text-[var(--rm-text-muted)]">
           {valueLabel}
         </span>
       </p>
-      <p className="mt-0.5 text-xs text-stone-600">
+      <p className="mt-0.5 text-xs text-[var(--rm-text-secondary)] lg:ml-auto lg:mt-0">
         {formatYen(point.price, 0)} / {point.amount}
         {unitLabel(point.unit)}
       </p>
@@ -507,117 +487,74 @@ function StoreList({
   summaries,
   selectedStore,
   onSelectStore,
-  compact,
-  useCards,
-  isMobile,
 }: {
   summaries: StoreSummary[]
   selectedStore: string | null
   onSelectStore: (store: string | null) => void
-  compact: boolean
-  useCards: boolean
-  isMobile: boolean
 }) {
   const toggleStore = (store: string) => {
     onSelectStore(selectedStore === store ? null : store)
   }
 
-  const statGrid = (s: StoreSummary) => (
-    <dl className="mt-2 grid grid-cols-3 gap-x-3 gap-y-1.5 text-stone-700">
-      <div>
-        <dt className="text-sm text-stone-500">件数</dt>
-        <dd className="text-base">{s.count}</dd>
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="text-sm font-bold text-[var(--rm-text-secondary)]">
+          店ごとの単価
+        </h3>
+        {summaries.length > 1 && (
+          <p className="text-xs text-[var(--rm-text-muted)]">
+            店を選ぶとグラフを絞り込みます
+          </p>
+        )}
       </div>
-      <div>
-        <dt className="text-sm text-stone-500">平均</dt>
-        <dd className="text-base font-medium text-stone-900">
-          {formatYen(s.avg, 2)}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-sm text-stone-500">最安</dt>
-        <dd className="text-base">{formatYen(s.min, 2)}</dd>
-      </div>
-    </dl>
-  )
-
-  if (useCards) {
-    return (
-      <div className="mt-2.5 space-y-2">
-        <h4 className="text-base font-medium text-stone-800">店舗一覧</h4>
-        <ul className={isMobile ? 'space-y-2' : 'grid grid-cols-2 gap-2'}>
+      <table className="mt-1 w-full table-fixed border-y border-[var(--rm-border-subtle)] text-sm">
+        <thead className="text-xs text-[var(--rm-text-muted)]">
+          <tr>
+            <th className="px-2 py-2 text-left font-normal">店</th>
+            <th className="w-12 px-1 py-2 text-right font-normal">件数</th>
+            <th className="w-20 px-1 py-2 text-right font-normal">平均</th>
+            <th className="w-20 px-2 py-2 text-right font-normal">最安</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)]">
           {summaries.map((s) => {
             const active = selectedStore === s.store
             return (
-              <li key={s.store}>
-                <button
-                  type="button"
-                  onClick={() => toggleStore(s.store)}
-                  className={`w-full rounded-md border px-3 py-2.5 text-left transition-colors ${
-                    active
-                      ? 'border-stone-800 bg-stone-100 ring-1 ring-stone-800'
-                      : 'border-stone-200 bg-white/70 hover:bg-stone-50'
-                  }`}
-                >
-                  <p className="truncate text-base font-medium text-stone-900">
+              <tr
+                key={s.store}
+                onClick={() => toggleStore(s.store)}
+                className={`cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[var(--rm-primary-subtle)]'
+                    : 'hover:bg-[var(--rm-surface-subtle)]'
+                }`}
+              >
+                <td className="p-0">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      toggleStore(s.store)
+                    }}
+                    className={`block min-h-11 w-full truncate px-2 text-left font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rm-focus)] lg:min-h-9 ${
+                      active ? 'text-[var(--rm-primary)]' : ''
+                    }`}
+                  >
                     {s.store}
-                  </p>
-                  {statGrid(s)}
-                </button>
-              </li>
+                  </button>
+                </td>
+                <td className="rm-amount text-right px-1">{s.count}</td>
+                <td className="rm-amount text-right px-1 font-bold">
+                  {formatYen(s.avg, 1)}
+                </td>
+                <td className="rm-amount text-right px-2">{formatYen(s.min, 1)}</td>
+              </tr>
             )
           })}
-        </ul>
-      </div>
-    )
-  }
-
-  return (
-    <div className="mt-2.5 space-y-1">
-      <h4 className="text-base font-medium text-stone-800">店舗一覧</h4>
-      <div
-        className={`overflow-x-auto border border-stone-200 bg-white/70 ${
-          compact ? 'max-h-48 overflow-y-auto' : ''
-        }`}
-      >
-        <table className="w-full table-fixed text-left text-lg">
-          <thead className="sticky top-0 border-b border-stone-200 bg-stone-50 text-base text-stone-600">
-            <tr>
-              <th className="w-[40%] px-2 py-2 font-medium">店舗</th>
-              <th className="w-[12%] px-2 py-2 font-medium">件</th>
-              <th className="w-[24%] px-2 py-2 font-medium">平均</th>
-              <th className="w-[24%] px-2 py-2 font-medium">最安</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100 text-base">
-            {summaries.map((s) => {
-              const active = selectedStore === s.store
-              return (
-                <tr
-                  key={s.store}
-                  onClick={() => toggleStore(s.store)}
-                  className={`cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-stone-100'
-                      : 'hover:bg-stone-50'
-                  }`}
-                >
-                  <td className="truncate px-2 py-2 font-medium text-stone-900">
-                    {s.store}
-                  </td>
-                  <td className="px-2 py-2 text-stone-700">{s.count}</td>
-                  <td className="px-2 py-2 font-medium text-stone-900">
-                    {formatYen(s.avg, 2)}
-                  </td>
-                  <td className="px-2 py-2 text-stone-700">
-                    {formatYen(s.min, 2)}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+        </tbody>
+      </table>
     </div>
   )
 }

@@ -66,7 +66,7 @@ export function FolderField({
 
   const fieldClass =
     className ||
-    'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500'
+    'w-full rm-field px-3 py-2 text-sm'
 
   const selectFolder = (folder: PriceFolder) => {
     if (!foldersRef.current.some((f) => f.id === folder.id)) {
@@ -120,7 +120,11 @@ export function FolderField({
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') setOpen(false)
+          if (e.key === 'Escape' && open) {
+              // 候補だけを閉じ、開いているダイアログは残す
+              e.stopPropagation()
+              setOpen(false)
+            }
           if (e.key === 'Enter' && showRegister) {
             e.preventDefault()
             void registerNew()
@@ -139,10 +143,10 @@ export function FolderField({
       />
       {open && !disabled && (
         <div
-          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-stone-200 bg-white shadow-lg"
+          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)]"
         >
           {filtered.length === 0 && !showRegister ? (
-            <p className="px-3 py-2 text-sm text-stone-500">
+            <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">
               {folders.length === 0
                 ? '品目がまだありません。名前を入力して登録してください。'
                 : '一致する品目がありません。'}
@@ -153,7 +157,7 @@ export function FolderField({
                 <li key={folder.id}>
                   <button
                     type="button"
-                    className="w-full px-3 py-2 text-left text-sm text-stone-800 hover:bg-stone-100"
+                    className="w-full px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-muted)]"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => selectFolder(folder)}
                   >
@@ -166,7 +170,7 @@ export function FolderField({
           {showRegister && (
             <button
               type="button"
-              className="w-full border-t border-stone-100 px-3 py-2 text-left text-sm text-stone-800 hover:bg-stone-50"
+              className="w-full border-t border-[var(--rm-border-subtle)] px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-subtle)]"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void registerNew()}
             >
@@ -176,7 +180,7 @@ export function FolderField({
         </div>
       )}
       {fieldError && (
-        <p className="mt-1 text-xs text-red-700">{fieldError}</p>
+        <p className="mt-1 text-xs text-[var(--rm-danger)]">{fieldError}</p>
       )}
     </div>
   )

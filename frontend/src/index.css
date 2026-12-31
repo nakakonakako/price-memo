@@ -1,25 +1,71 @@
 @import 'tailwindcss';
+@import '@fontsource/biz-udpgothic/400.css';
+@import '@fontsource/biz-udpgothic/700.css';
 
 html {
   scrollbar-gutter: stable;
 }
 
+/* PCは画面の高さに収め、一覧と詳細の中だけをスクロールする */
+@media (min-width: 1024px) {
+  html {
+    scrollbar-gutter: auto;
+  }
+}
+
+/* 色・角丸・影の値は AI家計簿（receipt-manager の DESIGN.md）とそろえる */
 :root {
   color-scheme: light;
-  font-family: 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-  color: #1a1a1a;
-  background: #f6f4f0;
+  font-family: 'BIZ UDPGothic', ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-synthesis: none;
+
+  /* DESIGN.md: thermal-paper white, printed ink, one navy for actions. */
+  --rm-canvas: #f4f6f7;
+  --rm-surface: #ffffff;
+  --rm-surface-subtle: #f8f9fa;
+  --rm-surface-muted: #eef1f3;
+  --rm-surface-strong: #e3e7ea;
+  --rm-text-primary: #1e2326;
+  --rm-text-secondary: #4a525c;
+  --rm-text-muted: #5b6470;
+  --rm-border: #c9d0d6;
+  --rm-border-subtle: #d9dee2;
+  /* Input boundaries need 3:1 against white (WCAG 1.4.11). */
+  --rm-border-field: #87919b;
+  --rm-scrim: rgb(30 35 38 / 0.55);
+
+  --rm-primary: #1d4f91;
+  --rm-primary-hover: #173f75;
+  --rm-primary-strong: #143766;
+  --rm-primary-subtle: #e8eff8;
+  --rm-primary-border: #b8c9e2;
+  --rm-focus: #1d4f91;
+
+  --rm-danger: #b42318;
+  --rm-danger-hover: #912018;
+  --rm-danger-subtle: #fdeceb;
+  --rm-danger-border: #f0c4bf;
+  --rm-success: #1f7a4d;
+  --rm-success-subtle: #e9f5ef;
+  --rm-warning: #8a5a00;
+  --rm-warning-subtle: #fdf4e3;
+  --rm-warning-border: #ecd5a8;
+
+  --rm-radius-control: 6px;
+  --rm-radius-card: 6px;
+  --rm-radius-panel: 12px;
+  --rm-shadow-raised: 0 1px 2px rgb(30 35 38 / 0.06);
+  --rm-shadow-popover: 0 8px 24px rgb(30 35 38 / 0.14);
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-}
-
-#root {
-  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--rm-canvas);
+  color: var(--rm-text-primary);
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 @media (max-width: 1023px) {
@@ -67,6 +113,78 @@ input[type='date'].date-input {
 }
 
 @layer components {
+  .rm-amount {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .rm-card {
+    border: 1px solid var(--rm-border-subtle);
+    border-radius: var(--rm-radius-card);
+    background: var(--rm-surface);
+  }
+
+  .rm-field {
+    border: 1px solid var(--rm-border-field);
+    border-radius: var(--rm-radius-control);
+    background: var(--rm-surface);
+    color: var(--rm-text-primary);
+  }
+
+  .rm-field::placeholder {
+    color: var(--rm-text-muted);
+    opacity: 1;
+  }
+
+  .rm-field:focus-visible,
+  .rm-field:focus-within {
+    border-color: var(--rm-focus);
+    outline: 1px solid var(--rm-focus);
+  }
+
+  .rm-field:disabled {
+    border-color: var(--rm-border-subtle);
+    background: var(--rm-surface-muted);
+    color: var(--rm-text-secondary);
+    cursor: not-allowed;
+  }
+}
+
+.rm-scrollbar-stable {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rm-border-field) transparent;
+}
+
+/* ダイアログやメニューを開いたときの短い拡大と表示 */
+@keyframes rm-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.rm-pop {
+  animation: rm-pop 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 通知は幅が狭いので、文節の切れ目で折り返す */
+[data-sonner-toast] {
+  word-break: auto-phrase;
+}
+
+@layer components {
   /*
     Keyboard reorder control: visually hidden but in tab order; shown on
     :focus-visible without affecting flex layout (absolute within relative row).
@@ -94,16 +212,16 @@ input[type='date'].date-input {
     overflow: visible;
     clip: auto;
     white-space: normal;
-    border: 1px solid #d6d3d1;
-    border-radius: 0.375rem;
-    background: #fff;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-    color: #1c1917;
+    border: 1px solid var(--rm-border);
+    border-radius: var(--rm-radius-control);
+    background: var(--rm-surface);
+    box-shadow: var(--rm-shadow-popover);
+    color: var(--rm-text-primary);
     font-size: 0.75rem;
     font-weight: 400;
     line-height: 1.25rem;
     text-align: left;
-    outline: 2px solid #78716c;
+    outline: 2px solid var(--rm-focus);
     outline-offset: 2px;
   }
 }

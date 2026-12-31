@@ -18,7 +18,7 @@ import {
 import { subscribeStoresCacheRefresh } from '@/features/stores/api/storesCache'
 import type { PriceStore } from '@/features/stores/types'
 import { subscribeCatalogRevisions } from '@/lib/catalogSync'
-import { CloseIcon } from '@/components/icons/CloseIcon'
+import { X } from 'lucide-react'
 import { toUserMessage } from '@/lib/userError'
 
 type Props = {
@@ -28,15 +28,15 @@ type Props = {
   required?: boolean
   className?: string
   placeholder?: string
-  /** false … 既存店舗の選択のみ（比較店舗など） */
+  /** false … 既存店の選択のみ（比較店など） */
   allowRegister?: boolean
-  /** 指定時は店舗マスタではなくこの名前だけを候補にする（検索は従来どおり kanaSearch） */
+  /** 指定時は店マスタではなくこの名前だけを候補にする（検索は従来どおり kanaSearch） */
   candidateNames?: readonly string[]
   /** true のとき入力欄右端にクリアボタン（文字があるときのみ） */
   clearable?: boolean
   /** clearable 時の accessible name */
   clearAriaLabel?: string
-  /** clearable 時、クリアボタンの hover/focus 見た目を入力枠内に収める（比較店舗向け） */
+  /** clearable 時、クリアボタンの hover/focus 見た目を入力枠内に収める（比較店向け） */
   clearFitsInput?: boolean
 }
 
@@ -46,7 +46,7 @@ export function StoreField({
   disabled,
   required,
   className = '',
-  placeholder = '店舗名で検索',
+  placeholder = '店名で検索',
   allowRegister = true,
   candidateNames,
   clearable = false,
@@ -129,14 +129,14 @@ export function StoreField({
     displayedQuery.length > 0
 
   const defaultFieldClass =
-    'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500'
+    'w-full rm-field px-3 py-2 text-sm'
   const fieldClass = className || defaultFieldClass
   const useClearInset = clearable && clearFitsInput
   const inputClass = useClearInset
     ? `${fieldClass} min-h-0 border-0 bg-transparent py-2 outline-none focus:border-0 focus:ring-0${showClear ? ' pr-11' : ''}`
     : `${fieldClass}${showClear ? ' pr-11' : ''}`
   const clearInsetWrapClass =
-    'relative flex w-full min-h-11 items-stretch overflow-hidden rounded-md border border-stone-300 bg-white focus-within:border-stone-500'
+    'relative flex w-full min-h-11 items-stretch overflow-hidden rounded-md border border-[var(--rm-border)] bg-[var(--rm-surface)] focus-within:border-[var(--rm-focus)]'
 
   const pick = (name: string) => {
     onChange(name)
@@ -164,7 +164,7 @@ export function StoreField({
       upsertStoresCache(created, epoch)
       pick(created.name)
     } catch (err) {
-      setFieldError(toUserMessage(err, '店舗の登録に失敗しました。'))
+      setFieldError(toUserMessage(err, '店の登録に失敗しました。'))
     } finally {
       setRegistering(false)
     }
@@ -177,8 +177,8 @@ export function StoreField({
       aria-label={clearAriaLabel}
       className={
         useClearInset
-          ? 'absolute inset-y-0 right-0 inline-flex w-11 shrink-0 items-center justify-center rounded-none text-stone-600 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-500'
-          : 'absolute right-0 top-1/2 inline-flex h-11 w-11 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-stone-600 hover:bg-stone-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-500'
+          ? 'absolute inset-y-0 right-0 inline-flex w-11 shrink-0 items-center justify-center rounded-none text-[var(--rm-text-secondary)] hover:bg-[var(--rm-surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rm-focus)]'
+          : 'absolute right-0 top-1/2 inline-flex h-11 w-11 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-[var(--rm-text-secondary)] hover:bg-[var(--rm-surface-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rm-focus)]'
       }
       onPointerDown={(e) => {
         e.preventDefault()
@@ -186,7 +186,7 @@ export function StoreField({
       }}
       onClick={clearSelection}
     >
-      <CloseIcon className="h-4 w-4" />
+      <X aria-hidden="true" className="h-4 w-4" />
     </button>
   ) : null
 
@@ -203,7 +203,11 @@ export function StoreField({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setOpen(false)
+            if (e.key === 'Escape' && open) {
+              // 候補だけを閉じ、開いているダイアログは残す
+              e.stopPropagation()
+              setOpen(false)
+            }
             if (e.key === 'Enter' && showRegister) {
               e.preventDefault()
               void registerNew()
@@ -224,19 +228,19 @@ export function StoreField({
       </div>
       {open && !disabled && (
         <div
-          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-stone-200 bg-white shadow-lg"
+          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)]"
         >
           {listLoading ? (
-            <p className="px-3 py-2 text-sm text-stone-500">読み込み中...</p>
+            <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">読み込み中...</p>
           ) : filtered.length === 0 && !showRegister ? (
-            <p className="px-3 py-2 text-sm text-stone-500">
+            <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">
               {candidateStores
                 ? candidateStores.length === 0
-                  ? 'この品目の記録にある店舗がありません。'
-                  : '一致する店舗がありません。'
+                  ? 'この品目の記録にある店がありません。'
+                  : '一致する店がありません。'
                 : listStores.length === 0
-                  ? '店舗がまだありません。名前を入力して登録してください。'
-                  : '一致する店舗がありません。'}
+                  ? '店がまだありません。名前を入力して登録してください。'
+                  : '一致する店がありません。'}
             </p>
           ) : (
             <ul className="max-h-44 overflow-y-auto py-1">
@@ -244,7 +248,7 @@ export function StoreField({
                 <li key={store.id}>
                   <button
                     type="button"
-                    className="w-full px-3 py-2 text-left text-sm text-stone-800 hover:bg-stone-100"
+                    className="w-full px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-muted)]"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(store.name)}
                   >
@@ -257,17 +261,17 @@ export function StoreField({
           {showRegister && (
             <button
               type="button"
-              className="w-full border-t border-stone-100 px-3 py-2 text-left text-sm text-stone-800 hover:bg-stone-50"
+              className="w-full border-t border-[var(--rm-border-subtle)] px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-subtle)]"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void registerNew()}
             >
-              「{trimmedQuery}」を店舗に登録
+              「{trimmedQuery}」を店に登録
             </button>
           )}
         </div>
       )}
       {fieldError && (
-        <p className="mt-1 text-xs text-red-700">{fieldError}</p>
+        <p className="mt-1 text-xs text-[var(--rm-danger)]">{fieldError}</p>
       )}
     </div>
   )

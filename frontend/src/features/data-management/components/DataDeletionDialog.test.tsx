@@ -31,17 +31,16 @@ vi.mock('@/components/DialogShell', () => ({
     title: string
     children: React.ReactNode
   }) => open ? (
-    <div role="alertdialog" aria-label={title}>
+    <div role="dialog" aria-label={title}>
       <h2>{title}</h2>
       {children}
     </div>
   ) : null,
 }))
 
-import { DATA_HANDLING_DISCLOSURE_TEST_ID } from './DataHandlingDisclosureContent'
-import { DataManagementPage } from './DataManagementPage'
+import { DataDeletionDialog } from './DataDeletionDialog'
 
-describe('DataManagementPage', () => {
+describe('DataDeletionDialog', () => {
   beforeEach(() => {
     rpc.mockReset()
     getCurrentAuthUserId.mockReset().mockReturnValue('user-a')
@@ -52,57 +51,35 @@ describe('DataManagementPage', () => {
 
   afterEach(() => cleanup())
 
-  it('opens the shared data-handling disclosure without calling delete RPC', () => {
-    render(<DataManagementPage onDataDeleted={vi.fn()} />)
-
-    fireEvent.click(
-      screen.getByRole('button', { name: '保存されるデータの取り扱いはこちら' }),
+  it('explains what is deleted without internal names and asks before calling the RPC', () => {
+    render(
+      <DataDeletionDialog open onClose={vi.fn()} onDataDeleted={vi.fn()} />,
     )
 
-    expect(screen.getByTestId(DATA_HANDLING_DISCLOSURE_TEST_ID)).toBeTruthy()
+    expect(
+      screen.getByText(
+        'フォルダ、価格の記録、買い物メモ、店の名前をすべて削除します。アカウントは残り、そのまま使えます。',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/price_folders|price-memo/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'データを削除する' }))
+    expect(screen.getByText(/元に戻せません/)).toBeTruthy()
     expect(rpc).not.toHaveBeenCalled()
-  })
 
-  it('shows user-facing delete copy without internal product or table names', () => {
-    render(<DataManagementPage onDataDeleted={vi.fn()} />)
-
-    expect(
-      screen.getByRole('heading', { name: '単価メモにおけるデータの全削除' }),
-    ).toBeTruthy()
-    expect(
-      screen.getByText(
-        'ログイン中のアカウントに保存されたフォルダ、価格記録、買い物メモ、店舗名をすべて削除します。',
-      ),
-    ).toBeTruthy()
-    expect(
-      screen.getByText(
-        '削除したデータは復元できません。ログインアカウントは削除されません。',
-      ),
-    ).toBeTruthy()
-    expect(screen.queryByText(/price_folders/)).toBeNull()
-    expect(screen.queryByText(/price-memo/)).toBeNull()
-  })
-
-  it('shows the specified final confirmation dialog copy', () => {
-    render(<DataManagementPage onDataDeleted={vi.fn()} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'すべてのデータを削除' }))
-
-    expect(
-      screen.getByText(
-        '単価メモに保存されたフォルダ、価格記録、買い物メモ、店舗名をすべて削除します。この操作は取り消せません。',
-      ),
-    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(screen.queryByText(/元に戻せません/)).toBeNull()
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('requires confirmation, resets caches, and delegates success notification', async () => {
     let resolveRpc: ((value: { error: null }) => void) | undefined
     rpc.mockImplementation(() => new Promise((resolve) => { resolveRpc = resolve }))
     const onDataDeleted = vi.fn()
-    render(<DataManagementPage onDataDeleted={onDataDeleted} />)
+    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'すべてのデータを削除' }))
-    const confirm = await screen.findByRole('button', { name: '削除を確定する' })
+    fireEvent.click(screen.getByRole('button', { name: 'データを削除する' }))
+    const confirm = await screen.findByRole('button', { name: '削除する' })
     fireEvent.click(confirm)
     fireEvent.click(confirm)
 
@@ -121,10 +98,10 @@ describe('DataManagementPage', () => {
   it('shows an error without resetting state or reporting success', async () => {
     rpc.mockResolvedValue({ error: { message: 'database failure' } })
     const onDataDeleted = vi.fn()
-    render(<DataManagementPage onDataDeleted={onDataDeleted} />)
+    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'すべてのデータを削除' }))
-    fireEvent.click(await screen.findByRole('button', { name: '削除を確定する' }))
+    fireEvent.click(screen.getByRole('button', { name: 'データを削除する' }))
+    fireEvent.click(await screen.findByRole('button', { name: '削除する' }))
 
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.queryByRole('status')).toBeNull()
@@ -137,10 +114,10 @@ describe('DataManagementPage', () => {
     let resolveRpc: ((value: { error: null }) => void) | undefined
     rpc.mockImplementation(() => new Promise((resolve) => { resolveRpc = resolve }))
     const onDataDeleted = vi.fn()
-    render(<DataManagementPage onDataDeleted={onDataDeleted} />)
+    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'すべてのデータを削除' }))
-    fireEvent.click(await screen.findByRole('button', { name: '削除を確定する' }))
+    fireEvent.click(screen.getByRole('button', { name: 'データを削除する' }))
+    fireEvent.click(await screen.findByRole('button', { name: '削除する' }))
     getCurrentAuthUserId.mockReturnValue('user-b')
     await act(async () => resolveRpc?.({ error: null }))
 

@@ -669,7 +669,7 @@ export function MemoMobileReorderProvider({
         {liftPreview
           ? createPortal(
               <div
-                className="select-none shadow-xl ring-2 ring-stone-400 overflow-hidden rounded-lg"
+                className="select-none shadow-[var(--rm-shadow-popover)] ring-2 ring-[var(--rm-primary-border)] overflow-hidden rounded-lg"
                 style={{
                   position: 'fixed',
                   left: liftPreview.left,
@@ -681,7 +681,7 @@ export function MemoMobileReorderProvider({
                 }}
                 aria-hidden
               >
-                <div className="h-10 bg-stone-100/90 px-3 py-2.5 text-sm font-semibold text-stone-900">
+                <div className="h-10 bg-[var(--rm-surface-muted)] px-3 py-2.5 text-sm font-bold text-[var(--rm-text-primary)]">
                   {liftPreview.title}
                 </div>
               </div>,
@@ -706,7 +706,7 @@ export function MemoMobileReorderInsertMarker({ folderId }: { folderId: string }
   const { insertBeforeId, activeId, dragging } = useMobileReorder()
   if (!dragging || activeId === folderId) return null
   if (insertBeforeId !== folderId) return null
-  return <div className="h-1 rounded-full bg-stone-800" aria-hidden />
+  return <div className="h-1 rounded-full bg-[var(--rm-primary)]" data-insert-marker aria-hidden />
 }
 
 export function MemoMobileReorderEndMarker({ lastId }: { lastId: string | null }) {
@@ -714,7 +714,7 @@ export function MemoMobileReorderEndMarker({ lastId }: { lastId: string | null }
   if (!dragging || lastId == null) return null
   if (insertBeforeId !== null) return null
   if (activeId === lastId) return null
-  return <div className="h-1 rounded-full bg-stone-800" aria-hidden />
+  return <div className="h-1 rounded-full bg-[var(--rm-primary)]" data-insert-marker aria-hidden />
 }
 
 type GestureRootProps = {

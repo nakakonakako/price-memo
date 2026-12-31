@@ -155,7 +155,7 @@ export function TrashDragItem({
     isDragging && liftStyle
       ? createPortal(
           <div
-            className={`touch-none select-none shadow-xl ring-2 ring-stone-400 ${className}`}
+            className={`touch-none select-none shadow-[var(--rm-shadow-popover)] ring-2 ring-[var(--rm-primary-border)] ${className}`}
             style={liftStyle}
           >
             {children}
@@ -167,12 +167,12 @@ export function TrashDragItem({
   return (
     <>
       {showInsertLine && (
-        <div className="h-1 rounded-full bg-stone-800" aria-hidden />
+        <div className="h-1 rounded-full bg-[var(--rm-primary)]" data-insert-marker aria-hidden />
       )}
       {isDragging && (
         <div
           aria-hidden
-          className="rounded-lg border-2 border-dashed border-stone-300 bg-stone-100/80"
+          className="rounded-lg border-2 border-dashed border-[var(--rm-border)] bg-[var(--rm-surface-muted)]"
           style={{ height: placeholderH }}
         />
       )}

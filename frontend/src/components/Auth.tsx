@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/Button'
 import { DataHandlingDisclosure } from '@/features/data-management/components/DataHandlingDisclosure'
 import { supabase } from '@/lib/supabase'
 
@@ -17,30 +19,29 @@ export function Auth() {
       if (error) throw error
     } catch (error) {
       console.error('Login error:', error)
-      alert('ログインに失敗しました。もう一度お試しください。')
+      toast.error('ログインに失敗しました。もう一度お試しください。')
     } finally {
       setIsLoading(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4">
-      <div className="w-full max-w-sm space-y-3 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+    <div className="flex min-h-dvh flex-col items-center justify-center px-4">
+      <div className="rm-card w-full max-w-sm p-8 text-center">
+        <h1 className="text-2xl font-bold text-[var(--rm-text-primary)]">
           単価メモ
         </h1>
-        <p className="text-sm leading-snug text-stone-600">
-          買い物メモと商品の単価比較ができます。
+        <p className="mt-4 text-sm leading-6 text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
+          値段と内容量を記録して、店頭で前の値段と比べられます。
         </p>
-        <button
-          type="button"
-          onClick={handleGoogleLogin}
+        <Button
+          onClick={() => void handleGoogleLogin()}
           disabled={isLoading}
-          className="w-full rounded-md bg-stone-900 px-4 py-2.5 text-sm text-white hover:bg-stone-800 disabled:opacity-50"
+          className="mt-6 w-full"
         >
           {isLoading ? '処理中...' : 'Googleでログイン'}
-        </button>
-        <DataHandlingDisclosure className="text-sm text-stone-500 underline decoration-stone-300 underline-offset-2 hover:text-stone-800" />
+        </Button>
+        <DataHandlingDisclosure className="mt-4 inline-flex min-h-11 items-center text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]" />
       </div>
     </div>
   )

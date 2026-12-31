@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import { AuthProvider } from '@/contexts/AuthContext'
+import { AppToaster } from '@/components/AppToaster'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
 import { isUserInteracting } from '@/lib/appUpdate'
 
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
       <App />
+      <AppToaster />
       <AppUpdatePrompt isBusy={isBusy} />
     </AuthProvider>
   </StrictMode>,

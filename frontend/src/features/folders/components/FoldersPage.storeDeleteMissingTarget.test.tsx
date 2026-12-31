@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import {
   MISSING_TARGET_MESSAGE,
   createMissingTargetError,
@@ -41,27 +47,10 @@ vi.mock('@/hooks/useMediaQuery', () => ({
 }))
 
 vi.mock('@/components/trash/TrashDragProvider', () => ({
-  TrashDragProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  MemoTrashZone: () => null,
-}))
-
-vi.mock('@/components/catalog/DraggableCatalogItem', () => ({
-  DraggableCatalogItem: ({
-    children,
-    onDelete,
-    payload,
-  }: {
-    children: React.ReactNode
-    onDelete: () => void
-    payload: { id: string }
-  }) => (
-    <div>
-      {children}
-      <button type="button" onClick={onDelete}>
-        delete-{payload.id}
-      </button>
-    </div>
+  TrashDragProvider: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
   ),
+  MemoTrashZone: () => null,
 }))
 
 vi.mock('@/features/trends/components/FolderTrendPanel', () => ({
@@ -137,31 +126,30 @@ const record: PriceRecord = {
   updated_at: '2026-01-01T00:00:00Z',
 }
 
-type DeletePath = 'confirm' | 'request'
+/** 記録が残っている店と、記録がない店 */
+type DeletePath = 'used' | 'unused'
 type RefreshResult = 'present' | 'absent' | 'failed'
 
 async function attemptDelete(path: DeletePath, result: RefreshResult) {
-  const rows = path === 'confirm' ? [record] : []
+  const rows = path === 'used' ? [record] : []
   const refreshedStores = result === 'present' ? [store] : []
 
   listAllRecords.mockResolvedValue(rows)
-  getStoresCached
-    .mockResolvedValueOnce([store])
-    .mockImplementationOnce(() => {
-      if (result === 'failed') return Promise.reject(new Error('network'))
-      return Promise.resolve(refreshedStores)
-    })
+  getStoresCached.mockResolvedValueOnce([store]).mockImplementationOnce(() => {
+    if (result === 'failed') return Promise.reject(new Error('network'))
+    return Promise.resolve(refreshedStores)
+  })
   deleteStore.mockRejectedValue(createMissingTargetError())
 
   render(<FoldersPage />)
-  await waitFor(() => expect(getStoresCached.mock.calls.length).toBeGreaterThanOrEqual(1))
-  fireEvent.click(screen.getByRole('button', { name: '店名' }))
-  await screen.findByText(store.name)
-  fireEvent.click(screen.getByRole('button', { name: 'delete-store-1' }))
-
-  if (path === 'confirm') {
-    fireEvent.click(await screen.findByRole('button', { name: '削除する' }))
-  }
+  await waitFor(() =>
+    expect(getStoresCached.mock.calls.length).toBeGreaterThanOrEqual(1),
+  )
+  fireEvent.click(screen.getByRole('button', { name: '店ごと' }))
+  fireEvent.click(await screen.findByText(store.name))
+  fireEvent.click(screen.getByRole('button', { name: '店を削除' }))
+  expect(deleteStore).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('button', { name: '削除する' }))
 
   await waitFor(() =>
     expect(
@@ -172,7 +160,9 @@ async function attemptDelete(path: DeletePath, result: RefreshResult) {
   if (result === 'absent') {
     await waitFor(() => expect(screen.queryByText(store.name)).toBeNull())
   } else {
-    await waitFor(() => expect(screen.getByText(MISSING_TARGET_MESSAGE)).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText(MISSING_TARGET_MESSAGE)).toBeTruthy(),
+    )
   }
 }
 
@@ -195,8 +185,8 @@ describe('FoldersPage store deletion after MissingTarget', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each(['confirm', 'request'] as const)(
-    '%s path keeps the store when the refreshed list still contains it',
+  it.each(['used', 'unused'] as const)(
+    '%s store: keeps the store when the refreshed list still contains it',
     async (path) => {
       await attemptDelete(path, 'present')
 
@@ -206,8 +196,8 @@ describe('FoldersPage store deletion after MissingTarget', () => {
     },
   )
 
-  it.each(['confirm', 'request'] as const)(
-    '%s path removes the store only when the refreshed list omits it',
+  it.each(['used', 'unused'] as const)(
+    '%s store: removes the store only when the refreshed list omits it',
     async (path) => {
       await attemptDelete(path, 'absent')
 
@@ -216,8 +206,8 @@ describe('FoldersPage store deletion after MissingTarget', () => {
     },
   )
 
-  it.each(['confirm', 'request'] as const)(
-    '%s path preserves the store when the forced refresh fails',
+  it.each(['used', 'unused'] as const)(
+    '%s store: preserves the store when the forced refresh fails',
     async (path) => {
       await attemptDelete(path, 'failed')
 

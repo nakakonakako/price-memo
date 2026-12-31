@@ -4,11 +4,11 @@ export const DATA_HANDLING_DISCLOSURE_TEST_ID = 'data-handling-disclosure-conten
 export function DataHandlingDisclosureContent() {
   return (
     <div
-      className="text-[15px] leading-[1.8] text-stone-700 sm:text-base"
+      className="text-[15px] leading-[1.8] text-[var(--rm-text-secondary)] sm:text-base"
       data-testid={DATA_HANDLING_DISCLOSURE_TEST_ID}
     >
       <section className="space-y-3">
-        <h3 className="text-base font-semibold text-stone-900">
+        <h3 className="text-base font-bold text-[var(--rm-text-primary)]">
           1. 取得する情報と利用目的
         </h3>
         <p>
@@ -25,8 +25,8 @@ export function DataHandlingDisclosureContent() {
         </p>
       </section>
 
-      <section className="mt-7 space-y-3 border-t border-stone-200 pt-3">
-        <h3 className="text-base font-semibold text-stone-900">
+      <section className="mt-7 space-y-3 border-t border-[var(--rm-border-subtle)] pt-3">
+        <h3 className="text-base font-bold text-[var(--rm-text-primary)]">
           2. データの保存先と外部サービス
         </h3>
         <p>
@@ -44,15 +44,15 @@ export function DataHandlingDisclosureContent() {
         <p>本アプリからGoogle Geminiへのデータ送信は行いません。</p>
       </section>
 
-      <section className="mt-7 space-y-3 border-t border-stone-200 pt-3">
-        <h3 className="text-base font-semibold text-stone-900">
+      <section className="mt-7 space-y-3 border-t border-[var(--rm-border-subtle)] pt-3">
+        <h3 className="text-base font-bold text-[var(--rm-text-primary)]">
           3. データの保持と削除
         </h3>
         <p>
           登録された商品フォルダ、価格記録、店舗情報、買い物メモについて、保存期限や定期的な自動削除は設定していません。
         </p>
         <p>
-          利用者は、アプリ内の操作により個別のデータを削除できます。また、データ管理機能から、本アプリに登録したデータを一括削除できます。
+          利用者は、アプリ内の操作により個別のデータを削除できます。また、「データの削除」から、本アプリに登録したデータを一括削除できます。
         </p>
         <p>
           削除処理は、データベースに保存された対象データに対して実行されます。ただし、バックアップやサービス運用上のログについては、削除後も一定期間情報が残る場合があります。

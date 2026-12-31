@@ -148,10 +148,10 @@ describe('FoldersPage record mutation races', () => {
 
     await waitFor(() => expect(listAllRecords).toHaveBeenCalledTimes(2))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'すべての記録（1）' })).toBeTruthy(),
+      expect(screen.getByRole('button', { name: 'Aの記録（1件）' })).toBeTruthy(),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'すべての記録（1）' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Aの記録（1件）' }))
     await waitFor(() => expect(screen.getByText('fresh-marker')).toBeTruthy())
 
     await act(async () => {
@@ -180,7 +180,7 @@ describe('FoldersPage record mutation races', () => {
     const view = render(<FoldersPage active />)
     await waitFor(() => expect(screen.getByText('A')).toBeTruthy())
 
-    fireEvent.click(screen.getByRole('button', { name: /すべての記録/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Aの記録/ }))
 
     listAllRecords.mockResolvedValue([recordRow('fresh', 'fresh-marker')])
     view.rerender(<FoldersPage active={false} />)
@@ -204,7 +204,7 @@ describe('FoldersPage record mutation races', () => {
     expect(screen.getByText('fresh-marker')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '一覧へ戻る' }))
     expect(
-      screen.getByRole('button', { name: 'すべての記録（1）' }),
+      screen.getByRole('button', { name: 'Aの記録（1件）' }),
     ).toBeTruthy()
   })
 
@@ -249,10 +249,10 @@ describe('FoldersPage record mutation races', () => {
       await Promise.resolve()
     })
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'すべての記録（1）' })).toBeTruthy(),
+      expect(screen.getByRole('button', { name: 'Aの記録（1件）' })).toBeTruthy(),
     )
     expect(listRecords).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: /すべての記録/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Aの記録/ }))
     await waitFor(() => expect(screen.getByText('fresh-folders-marker')).toBeTruthy())
     expect(screen.queryByText('stale-folders-marker')).toBeNull()
   })
@@ -275,7 +275,7 @@ describe('FoldersPage record mutation races', () => {
     render(<FoldersPage active />)
     await waitFor(() => expect(screen.getByText('A')).toBeTruthy())
 
-    fireEvent.click(screen.getByRole('button', { name: 'すべての記録（0）' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Aの記録' }))
     await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(1))
 
     await act(async () => {
@@ -302,7 +302,7 @@ describe('FoldersPage record mutation races', () => {
     try {
       const view = render(<FoldersPage active />)
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'すべての記録（1）' })).toBeTruthy(),
+        expect(screen.getByRole('button', { name: 'Aの記録（1件）' })).toBeTruthy(),
       )
 
       let releaseResumeAll: () => void = () => {}
@@ -339,7 +339,7 @@ describe('FoldersPage record mutation races', () => {
         await Promise.resolve()
       })
 
-      fireEvent.click(screen.getByRole('button', { name: /すべての記録/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Aの記録/ }))
       await waitFor(() => expect(screen.getByText('fresh-regular-marker')).toBeTruthy())
 
       await act(async () => {

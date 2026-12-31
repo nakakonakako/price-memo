@@ -1,12 +1,12 @@
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react'
 import type { DragEndResult, TrashDragPayload } from './types'
+import { Trash2 } from 'lucide-react'
 import { TrashDragContext, useTrashDrag } from './TrashDragContext'
 
 type ItemRect = {
@@ -24,32 +24,17 @@ function listKey(kind: TrashDragPayload['kind'], scope?: string) {
 }
 
 function keyForPayload(payload: TrashDragPayload) {
-  if (payload.kind === 'folder-record') {
-    return listKey(payload.kind, payload.folderId)
-  }
   return listKey(payload.kind)
 }
 
 type Props = {
   children: ReactNode
   onDragEnd: (result: DragEndResult) => void | Promise<void>
-  /** memo = large easy drop target; folder = compact */
-  trashSize?: 'memo' | 'folder'
-  /** fixed = corner overlay; external = MemoTrashZone in page layout */
-  trashPlacement?: 'fixed' | 'external'
-  /**
-   * Kinds that show insert markers and persist reorder.
-   * Omit to allow reorder for all kinds. Trash-delete still works for every kind.
-   */
-  reorderKinds?: TrashDragPayload['kind'][]
 }
 
 export function TrashDragProvider({
   children,
   onDragEnd,
-  trashSize = 'folder',
-  trashPlacement = 'fixed',
-  reorderKinds,
 }: Props) {
   const trashRef = useRef<HTMLDivElement>(null)
   const payloadRef = useRef<TrashDragPayload | null>(null)
@@ -66,11 +51,6 @@ export function TrashDragProvider({
   const [activeKind, setActiveKind] = useState<TrashDragPayload['kind'] | null>(
     null,
   )
-  const largeTrash = trashSize === 'memo'
-  const trashPlacementRef = useRef(trashPlacement)
-  useEffect(() => {
-    trashPlacementRef.current = trashPlacement
-  }, [trashPlacement])
 
   const setInsertTarget = useCallback((next: string | null | undefined) => {
     insertBeforeIdRef.current = next
@@ -82,23 +62,11 @@ export function TrashDragProvider({
       const el = trashRef.current
       if (!el) return false
       const rect = el.getBoundingClientRect()
-      if (trashPlacementRef.current === 'external') {
-        return (
-          x >= rect.left &&
-          x <= rect.right &&
-          y >= rect.top &&
-          y <= rect.bottom
-        )
-      }
-      const pad = largeTrash ? 40 : 12
       return (
-        x >= rect.left - pad &&
-        x <= rect.right + pad &&
-        y >= rect.top - pad &&
-        y <= rect.bottom + pad
+        x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
       )
     },
-    [largeTrash],
+    [],
   )
 
   const collectRects = useCallback((ids: string[]): ItemRect[] => {
@@ -123,21 +91,15 @@ export function TrashDragProvider({
   }, [])
 
   const resolveInsertBefore = useCallback(
-    (x: number, y: number): string | null | undefined => {
+    (y: number): string | null | undefined => {
       const payload = payloadRef.current
       if (!payload) return undefined
       const ids = listsRef.current.get(keyForPayload(payload))
       if (!ids) return undefined
       const rects = collectRects(ids)
       if (rects.length === 0) return null
-      const grid = payload.kind === 'folder'
       for (const r of rects) {
-        if (grid) {
-          if (y < r.midY) return r.id
-          if (y <= r.bottom && x < r.midX) return r.id
-        } else if (y < r.midY) {
-          return r.id
-        }
+        if (y < r.midY) return r.id
       }
       return null
     },
@@ -156,12 +118,6 @@ export function TrashDragProvider({
     [setInsertTarget],
   )
 
-  const canReorder = useCallback(
-    (kind: TrashDragPayload['kind']) =>
-      reorderKinds == null || reorderKinds.includes(kind),
-    [reorderKinds],
-  )
-
   const moveDrag = useCallback(
     (x: number, y: number) => {
       const over = isOverTrash(x, y)
@@ -171,13 +127,13 @@ export function TrashDragProvider({
         return
       }
       const payload = payloadRef.current
-      if (!payload || !canReorder(payload.kind)) {
+      if (!payload) {
         setInsertTarget(undefined)
         return
       }
-      setInsertTarget(resolveInsertBefore(x, y))
+      setInsertTarget(resolveInsertBefore(y))
     },
-    [canReorder, isOverTrash, resolveInsertBefore, setInsertTarget],
+    [isOverTrash, resolveInsertBefore, setInsertTarget],
   )
 
   const finishDrag = useCallback(
@@ -196,13 +152,13 @@ export function TrashDragProvider({
         await onDragEnd({ action: 'delete', payload })
         return
       }
-      if (before !== undefined && canReorder(payload.kind)) {
+      if (before !== undefined) {
         await onDragEnd({ action: 'reorder', payload, beforeId: before })
         return
       }
       await onDragEnd({ action: 'cancel', payload })
     },
-    [canReorder, isOverTrash, onDragEnd, setInsertTarget],
+    [isOverTrash, onDragEnd, setInsertTarget],
   )
 
   const cancelDrag = useCallback(() => {
@@ -262,52 +218,12 @@ export function TrashDragProvider({
   return (
     <TrashDragContext.Provider value={value}>
       {children}
-
-      {trashPlacement === 'fixed' && (
-      <div
-        ref={trashRef}
-        aria-label="ゴミ箱"
-        aria-hidden={!dragging}
-        className={`pointer-events-none fixed z-50 transition-all duration-150 ${
-          largeTrash
-            ? 'bottom-0 right-0 p-2 sm:bottom-2 sm:right-2'
-            : 'bottom-3 right-3 sm:bottom-5 sm:right-5'
-        } ${
-          dragging
-            ? dragOverTrash
-              ? 'scale-110 opacity-100'
-              : 'scale-100 opacity-100'
-            : 'scale-95 opacity-0'
-        }`}
-      >
-        <div
-          className={`rounded-full transition-colors ${
-            dragOverTrash ? 'bg-red-100/90' : 'bg-white/70'
-          } ${largeTrash ? 'p-4' : 'p-2'}`}
-        >
-          <img
-            src="/trashbox.png"
-            alt=""
-            draggable={false}
-            className={`select-none object-contain ${
-              largeTrash
-                ? 'h-40 w-40 sm:h-52 sm:w-52'
-                : 'h-24 w-24 sm:h-32 sm:w-32'
-            }`}
-          />
-        </div>
-      </div>
-      )}
     </TrashDragContext.Provider>
   )
 }
 
-type MemoTrashZoneProps = {
-  className?: string
-}
-
-/** Full-height strip from main content right edge to viewport right. */
-export function MemoTrashZone({ className = '' }: MemoTrashZoneProps) {
+/** ドラッグ中だけ、親（position: relative）の全面に重ねて出す削除先 */
+export function MemoTrashZone() {
   const { trashRef, dragOverTrash, dragging } = useTrashDrag()
 
   return (
@@ -315,33 +231,16 @@ export function MemoTrashZone({ className = '' }: MemoTrashZoneProps) {
       ref={trashRef}
       aria-label="ゴミ箱"
       aria-hidden={!dragging}
-      className={`fixed bottom-0 z-40 hidden flex-col items-center justify-center transition-all duration-150 lg:flex ${
-        dragging
-          ? `border-l-2 border-dashed ${
-              dragOverTrash
-                ? 'border-red-400 bg-red-50'
-                : 'border-stone-300 bg-stone-50/60'
-            }`
-          : 'pointer-events-none border-transparent bg-transparent opacity-0'
-      } ${className}`}
-      style={{
-        top: 'var(--app-header-h, 7.75rem)',
-        left: 'max(1rem, calc((100vw + min(48rem, 100vw)) / 2 - 1rem + 4.5rem))',
-        right: 0,
-      }}
+      className={`absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 rounded-[var(--rm-radius-panel)] border-2 border-dashed text-sm font-bold transition-opacity duration-150 ${
+        dragging ? 'opacity-100' : 'pointer-events-none opacity-0'
+      } ${
+        dragOverTrash
+          ? 'border-[var(--rm-danger)] bg-[var(--rm-danger-subtle)] text-[var(--rm-danger)]'
+          : 'border-[var(--rm-border)] bg-[var(--rm-surface-subtle)] text-[var(--rm-text-secondary)]'
+      }`}
     >
-      <img
-        src="/trashbox.png"
-        alt=""
-        draggable={false}
-        className={`pointer-events-none h-28 w-28 select-none object-contain transition-transform duration-150 xl:h-36 xl:w-36 ${
-          dragging
-            ? dragOverTrash
-              ? 'scale-110 opacity-100'
-              : 'scale-100 opacity-100'
-            : 'scale-95 opacity-0'
-        }`}
-      />
+      <Trash2 aria-hidden="true" className="h-8 w-8" />
+      ここに落とすとメモから外れます
     </div>
   )
 }

@@ -33,12 +33,12 @@ vi.mock('@/components/Auth', () => ({
 }))
 
 vi.mock('@/components/MainLayout', () => ({
-  MainLayout: ({ children, onTabChange }: {
+  MainLayout: ({ children, onOpenDeletion }: {
     children: React.ReactNode
-    onTabChange: (tab: 'data') => void
+    onOpenDeletion: () => void
   }) => (
     <div data-testid="main-layout">
-      <button onClick={() => onTabChange('data')}>データ管理</button>
+      <button onClick={onOpenDeletion}>データの削除</button>
       {children}
     </div>
   ),
@@ -63,17 +63,23 @@ vi.mock('@/features/trends/components/TrendsPage', () => ({
   TrendsPage: () => <div data-testid="trends-page" />,
 }))
 
-vi.mock('@/features/guide/components/HowToPage', () => ({
-  HowToPage: () => <div data-testid="howto-page" />,
+vi.mock('@/features/data-management/components/DataDeletionDialog', () => ({
+  DataDeletionDialog: ({
+    open,
+    onDataDeleted,
+  }: {
+    open: boolean
+    onDataDeleted: () => void
+  }) =>
+    open ? (
+      <button data-testid="delete-data" onClick={onDataDeleted}>
+        削除完了
+      </button>
+    ) : null,
 }))
 
-vi.mock('@/features/data-management/components/DataManagementPage', () => ({
-  DataManagementPage: ({ onDataDeleted }: { onDataDeleted: () => void }) => (
-    <button data-testid="delete-data" onClick={onDataDeleted}>
-      削除完了
-    </button>
-  ),
-}))
+const toastSuccess = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { success: toastSuccess } }))
 
 import App from './App'
 
@@ -195,10 +201,11 @@ describe('App auth-keyed remount', () => {
     render(<App />)
     const beforeDeletion = getPageMarker()
 
-    fireEvent.click(screen.getByRole('button', { name: 'データ管理' }))
+    fireEvent.click(screen.getByRole('button', { name: 'データの削除' }))
     fireEvent.click(screen.getByTestId('delete-data'))
 
     expect(getPageMarker()).not.toBe(beforeDeletion)
-    expect(screen.getByRole('status').textContent).toContain('削除しました')
+    expect(toastSuccess).toHaveBeenCalledWith('データを削除しました')
+    expect(screen.queryByTestId('delete-data')).toBeNull()
   })
 })

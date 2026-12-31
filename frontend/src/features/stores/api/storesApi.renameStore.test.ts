@@ -95,7 +95,7 @@ describe('renameStore RPC', () => {
     })
 
     await expect(renameStore('store-1', '   ')).rejects.toThrow(
-      '店舗名を入力してください',
+      '店名を入力してください',
     )
     expect(rpc).not.toHaveBeenCalled()
   })
@@ -146,7 +146,7 @@ describe('renameStore RPC', () => {
     })
 
     await expect(renameStore('store-1', 'Renamed')).rejects.toThrow(
-      '店舗名の変更に失敗しました。',
+      '店名の変更に失敗しました。',
     )
     expect(readStores).toHaveBeenCalledTimes(1)
     expect(bumpStoresRevision).toHaveBeenCalledTimes(1)
