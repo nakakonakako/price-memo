@@ -369,6 +369,62 @@ describe('MemoMobileReorder long-press gestures', () => {
     if (commits) expect(onCommit).toHaveBeenCalledWith('b', 'a')
   })
 
+  // iPhone の Safari では、指の番号が負にもなる
+  it.each([0, 1877936532, -1877936532])(
+    'follows and releases a touch whose identifier is %i',
+    async (identifier) => {
+      const onCommit = vi.fn()
+      const originalRect = HTMLElement.prototype.getBoundingClientRect
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        const base = originalRect.call(this)
+        if (this.tagName !== 'LI') return base
+        const top =
+          Array.from(document.querySelectorAll('li')).indexOf(
+            this as HTMLLIElement,
+          ) * 88
+        return { ...base, top, bottom: top + 80, height: 80, width: 300 }
+      }
+      render(
+        <MemoMobileReorderProvider folderIds={['a', 'b']} onCommit={onCommit}>
+          <PhaseProbe />
+          <ul>
+            <Row id="a" name="A" />
+            <Row id="b" name="B" />
+          </ul>
+        </MemoMobileReorderProvider>,
+      )
+      const surface = screen.getByTestId('surface-b')
+      const at = (clientY: number) => ({
+        identifier,
+        target: surface,
+        clientX: 10,
+        clientY,
+      })
+      const end = { touches: [], changedTouches: [at(20)] }
+      vi.useFakeTimers()
+
+      // 軽く触れて離しただけなら、あとから枠が付かない
+      await act(async () => {
+        fireEvent.touchStart(surface, { touches: [at(200)] })
+        fireEvent.touchEnd(surface, end)
+        vi.advanceTimersByTime(MEMO_REORDER_LONG_PRESS_MS)
+      })
+      expect(screen.getByTestId('dragging').textContent).toBe('false')
+
+      await act(async () => {
+        fireEvent.touchStart(surface, { touches: [at(200)] })
+        vi.advanceTimersByTime(MEMO_REORDER_LONG_PRESS_MS)
+        fireEvent.touchMove(surface, { touches: [at(20)], cancelable: true })
+        fireEvent.touchEnd(surface, end)
+      })
+      vi.useRealTimers()
+      HTMLElement.prototype.getBoundingClientRect = originalRect
+
+      expect(onCommit).toHaveBeenCalledWith('b', 'a')
+      expect(screen.getByTestId('dragging').textContent).toBe('false')
+    },
+  )
+
   it('removes document capture listeners exactly once on terminal touchend', async () => {
     const addSpy = vi.spyOn(document, 'addEventListener')
     const removeSpy = vi.spyOn(document, 'removeEventListener')
