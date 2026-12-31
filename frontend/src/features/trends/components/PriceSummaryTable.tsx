@@ -10,10 +10,15 @@ export type PriceSummaryRow = {
   min: number
 }
 
+/**
+ * フォルダの詳細で、開閉に合わせて左から出す表の枠。列が狭い間も中身をつぶさず、
+ * はみ出しは外側の枠で切る
+ */
+export const INSIGHT_TABLE_CLASS =
+  'split:max-h-full split:w-[calc(100%-1rem)] split:min-w-72 split:overflow-y-auto'
+
 type Props = {
   title: string
-  /** 見出しに添える単価の基準。行ごとに違うときは unitText を使う */
-  note?: string
   nameLabel: string
   /** 行を選ぶと何が起きるか。選ぶ意味がある2行以上のときだけ出す */
   hint: string
@@ -26,7 +31,6 @@ type Props = {
 /** 店別・品目別の件数と平均と最安。行を選ぶと、隣の表示を絞り込む */
 export function PriceSummaryTable({
   title,
-  note,
   nameLabel,
   hint,
   rows,
@@ -42,14 +46,7 @@ export function PriceSummaryTable({
       className={`rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-3 sm:p-4 ${className}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 className="font-bold">
-          {title}
-          {note && (
-            <span className="ml-2 text-xs font-normal text-[var(--rm-text-muted)]">
-              {note}
-            </span>
-          )}
-        </h3>
+        <h3 className="font-bold">{title}</h3>
         {rows.length > 1 && (
           <p className="text-xs text-[var(--rm-text-muted)]">{hint}</p>
         )}

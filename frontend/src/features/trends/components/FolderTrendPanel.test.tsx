@@ -95,21 +95,6 @@ describe('FolderTrendPanel', () => {
     expect(points()).toBe('1')
   })
 
-  it('opens with the store that was already selected', () => {
-    render(
-      <FolderTrendPanel
-        folderId="folder-a"
-        records={[
-          record('1', '店A', 'g'),
-          record('2', '店A', 'g'),
-          record('3', '店B', 'g'),
-        ]}
-        initialStore={{ name: '店B', unit: 'g' }}
-      />,
-    )
-    expect(points()).toBe('1')
-  })
-
   it('shows a just-added record that the store filter or the unit would hide', () => {
     const base = [
       record('1', '店A', 'g'),

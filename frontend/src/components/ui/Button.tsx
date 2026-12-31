@@ -17,7 +17,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variants = {
     primary: 'bg-[var(--rm-primary)] text-white hover:bg-[var(--rm-primary-hover)] active:bg-[var(--rm-primary-hover)] py-2 px-5 shadow-sm',
-    // 青い塗りの主操作に次ぐ、目に留めてほしい操作
+    // 開いている・効いている状態のボタン
     accent: 'border border-[var(--rm-primary)] bg-[var(--rm-primary-subtle)] text-[var(--rm-primary)] hover:bg-[var(--rm-primary-border)] active:bg-[var(--rm-primary-border)] py-2 px-4',
     secondary: 'border border-[var(--rm-border)] bg-white text-[var(--rm-text-secondary)] hover:bg-[var(--rm-surface-subtle)] active:bg-[var(--rm-surface-muted)] py-2 px-4',
     danger: 'text-[var(--rm-danger)] hover:bg-[var(--rm-danger-subtle)] active:bg-[var(--rm-danger-subtle)] px-3',

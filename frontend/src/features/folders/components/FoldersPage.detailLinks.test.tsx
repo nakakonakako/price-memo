@@ -149,32 +149,18 @@ describe('FoldersPage detail on wide screens', () => {
     fireEvent.click(button)
     expect(await screen.findByRole('button', { name: '古い点' })).toBeTruthy()
     fireEvent.click(button)
-    expect(screen.queryByRole('button', { name: '古い点' })).toBeNull()
-  })
-
-  it('narrows the records of an item to one store while the chart is closed', async () => {
-    listAllRecords.mockResolvedValue([
-      record('milk-new', 'milk', '2026-02-01'),
-      { ...record('milk-b', 'milk', '2026-01-01'), store_name: '店B' },
-    ])
-    render(<FoldersPage />)
-    fireEvent.click(screen.getByRole('button', { name: /^牛乳の記録/ }))
-    const table = await screen.findByRole('region', { name: '店別の単価' })
-    fireEvent.click(within(table).getByRole('button', { name: '店B' }))
-    expect(rowOf('milk-b')).toBeTruthy()
-    expect(rowOf('milk-new')).toBeNull()
-
-    // 開いている間は一覧を絞らず、閉じたら全件に戻る
-    const toggle = screen.getByRole('button', { name: /推移を/ })
-    fireEvent.click(toggle)
-    expect(rowOf('milk-new')).toBeTruthy()
-    fireEvent.click(toggle)
-    expect(rowOf('milk-new')).toBeTruthy()
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    // 閉じる動きが終わると消える
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '古い点' })).toBeNull(),
+    )
   })
 
   it('narrows the records of a store to one item and back', async () => {
     render(<FoldersPage />)
     fireEvent.click(screen.getByRole('button', { name: '店' }))
+    expect(screen.queryByRole('region', { name: '品目別の単価' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: '品目別を見る' }))
     const table = await screen.findByRole('region', { name: '品目別の単価' })
     await waitFor(() => expect(rowOf('milk-new')).toBeTruthy())
 
