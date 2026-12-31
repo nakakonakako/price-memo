@@ -498,32 +498,8 @@ export function FolderMemoCard({
       className="space-y-2 border-t border-[var(--rm-border-subtle)] px-2.5 pt-2.5 pb-3"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center gap-1.5">
-        <div role="group" aria-label="店で絞り込む" className="min-w-0 flex-1">
-          {compareStoreField}
-        </div>
-        {onOpenFolder && (
-          <Button
-            variant="secondary"
-            aria-label="フォルダで見る"
-            title="フォルダで見る"
-            onClick={onOpenFolder}
-            className="min-h-11 w-11 shrink-0 max-lg:px-0"
-          >
-            <Folder aria-hidden="true" className="h-5 w-5" />
-          </Button>
-        )}
-        {onRemoveFromMemo && (
-          <Button
-            variant="danger"
-            aria-label="メモから外す"
-            title="メモから外す（記録は残ります）"
-            onClick={onRemoveFromMemo}
-            className="w-11 shrink-0 border border-[var(--rm-danger-border)] min-h-11 max-lg:px-0"
-          >
-            <ListX aria-hidden="true" className="h-5 w-5" />
-          </Button>
-        )}
+      <div role="group" aria-label="店で絞り込む">
+        {compareStoreField}
       </div>
       {trialInputs}
 
@@ -646,13 +622,39 @@ export function FolderMemoCard({
                               {activeStats.valueLabel}
                             </span>
                           )}
+                        </div>
+                        {/* 品目への操作は名前の行に置く。閉じようとして外さないよう、外すほうを開閉の印から離す */}
+                        {isOpen && (
+                          <div className="-my-1.5 flex shrink-0">
+                            {onRemoveFromMemo && (
+                              <IconButton
+                                Icon={ListX}
+                                label="メモから外す"
+                                tone="danger"
+                                onClick={onRemoveFromMemo}
+                              />
+                            )}
+                            {onOpenFolder && (
+                              <IconButton
+                                Icon={Folder}
+                                label="フォルダで見る"
+                                onClick={onOpenFolder}
+                              />
+                            )}
+                          </div>
+                        )}
+                        <span
+                          data-memo-card-toggle
+                          aria-hidden="true"
+                          className="-my-1.5 -mr-2 flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center text-[var(--rm-text-muted)]"
+                          onClick={handleOpen}
+                        >
                           <ChevronRight
-                            aria-hidden="true"
-                            className={`ml-auto h-5 w-5 shrink-0 text-[var(--rm-text-muted)] transition-transform ${
+                            className={`h-5 w-5 transition-transform ${
                               isOpen ? 'rotate-90' : ''
                             }`}
                           />
-                        </div>
+                        </span>
                         {mobileReorderEnabled && (
                           <MemoMobileReorderA11yControls
                             folderId={folderId}

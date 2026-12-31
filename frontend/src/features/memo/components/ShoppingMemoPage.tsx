@@ -31,7 +31,7 @@ import {
   getCatalogRevisions,
   subscribeFolderDeleted,
 } from '@/lib/catalogSync'
-import { ListPlus } from 'lucide-react'
+import { ListPlus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -820,10 +820,28 @@ export function ShoppingMemoPage({
   )
 
   const showDetail = !isMobile && memoItems.length > 0
-  const addButton = (
+  const toggleAdd = () => {
+    setAddOpen((v) => !v)
+    // 入力欄は一覧の上に開くので、下の方で押しても見えるようにする
+    if (isMobile && !addOpen) window.scrollTo(0, 0)
+  }
+  const addButton = isMobile ? (
+    <button
+      type="button"
+      aria-label="メモを追加"
+      aria-expanded={addOpen}
+      onClick={toggleAdd}
+      className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--rm-primary)] text-white shadow-[var(--rm-shadow-popover)] transition-colors select-none [-webkit-touch-callout:none] hover:bg-[var(--rm-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rm-focus)]"
+    >
+      <Plus
+        aria-hidden="true"
+        className={`h-7 w-7 transition-transform ${addOpen ? 'rotate-45' : ''}`}
+      />
+    </button>
+  ) : (
     <Button
-      onClick={() => setAddOpen((v) => !v)}
-      className="select-none [-webkit-touch-callout:none] max-sm:min-h-10 max-sm:px-4"
+      onClick={toggleAdd}
+      className="select-none [-webkit-touch-callout:none]"
       aria-expanded={addOpen}
     >
       <ListPlus aria-hidden="true" className="h-4 w-4" />
@@ -844,16 +862,24 @@ export function ShoppingMemoPage({
         className={
           // スマホでは品目ごとの枠だけにし、外側の枠は付けない
           isMobile
-            ? 'flex flex-col gap-2'
+            ? // 最後の品目が右下のボタンに隠れないだけの余白を取る
+              'flex flex-col gap-2 pb-16'
             : `rm-card flex min-h-0 flex-col gap-3 rounded-[var(--rm-radius-panel)] p-4 ${showDetail ? '' : 'min-h-[calc(100dvh-3rem)]'}`
         }
       >
         <MemoMobileReorderLiveRegion message={reorderAnnouncement} />
-        <ScrollToTopButton />
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">買い物メモ</h2>
-          {addButton}
-        </div>
+        <ScrollToTopButton beside={isMobile} />
+        {isMobile ? (
+          <>
+            <h2 className="sr-only">買い物メモ</h2>
+            {addButton}
+          </>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">買い物メモ</h2>
+            {addButton}
+          </div>
+        )}
 
         {addOpen && (
           <div className="space-y-2 rounded-[var(--rm-radius-card)] bg-[var(--rm-surface-muted)] p-3">
@@ -963,7 +989,7 @@ export function ShoppingMemoPage({
           <LoadError onRetry={() => void load()} />
         ) : memoItems.length === 0 ? (
           <EmptyState title="まだメモがありません">
-            買う予定の品目を「メモを追加」で並べておくと、店頭の値段を前の記録と比べられます。
+            買う予定の品目を{isMobile ? '右下の＋' : '「メモを追加」'}で並べておくと、店頭の値段を前の記録と比べられます。
           </EmptyState>
         ) : (
           // 画面の向きが変わっても入力中の値を失わないよう、どの幅でも同じ組み立てにする
