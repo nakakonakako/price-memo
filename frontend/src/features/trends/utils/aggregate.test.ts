@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PriceRecord } from '@/features/records/types'
-import { priceBasisLabel, summarizeByGroup } from './aggregate'
+import { dateAxisLabels, priceBasisLabel, summarizeByFolder } from './aggregate'
 
 function record(
   id: string,
@@ -27,20 +27,17 @@ function record(
   }
 }
 
-describe('summarizeByGroup', () => {
+describe('summarizeByFolder', () => {
   it('keeps records with different units in separate rows', () => {
-    const rows = summarizeByGroup(
-      [
-        record('1', 'milk', 200, 1000, 'ml'),
-        record('2', 'milk', 100, 2, '本'),
-        record('3', 'milk', 300, 1000, 'ml'),
-      ],
-      (r) => r.folder_id,
-    )
+    const rows = summarizeByFolder([
+      record('1', 'milk', 200, 1000, 'ml'),
+      record('2', 'milk', 100, 2, '本'),
+      record('3', 'milk', 300, 1000, 'ml'),
+    ])
 
     expect(rows).toEqual([
       {
-        group: 'milk',
+        folderId: 'milk',
         unit: 'ml',
         basis: 'per_100',
         count: 2,
@@ -48,7 +45,7 @@ describe('summarizeByGroup', () => {
         min: 20,
       },
       {
-        group: 'milk',
+        folderId: 'milk',
         unit: '本',
         basis: 'per_unit',
         count: 1,
@@ -60,5 +57,22 @@ describe('summarizeByGroup', () => {
       '円/100ml',
       '円/本',
     ])
+  })
+})
+
+describe('dateAxisLabels', () => {
+  it('shows the year only on the first label and where it changes', () => {
+    expect(
+      dateAxisLabels(
+        ['2025-11-03', '2025-12-20', '2026-01-05', '2026-01-05', '2026-02-10'],
+        10,
+      ),
+    ).toEqual(['2025/11/3', '12/20', '2026/1/5', null, '2/10'])
+  })
+
+  it('keeps the latest date when there is no room for all', () => {
+    expect(
+      dateAxisLabels(['2025-11-03', '2025-12-20', '2026-01-05', '2026-02-10'], 2),
+    ).toEqual([null, '2025/12/20', null, '2026/2/10'])
   })
 })
