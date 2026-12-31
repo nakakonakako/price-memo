@@ -75,6 +75,7 @@ import type { PriceStore } from '@/features/stores/types'
 import { useFolders } from '../hooks/useFolders'
 import { CatalogListRow } from './CatalogListRow'
 import { CatalogNameDialog, type CatalogNameTarget } from './CatalogNameDialog'
+import { defaultBasis } from '@/features/memo/utils/stats'
 import { CatalogRecordRow } from './CatalogRecordRow'
 import { folderSearchText, folderSortKey } from '../utils/folderName'
 import {
@@ -990,8 +991,20 @@ export function FoldersPage({
       disabled={isMutating}
       className="max-lg:px-4"
     >
-      <Plus aria-hidden="true" className="h-4 w-4" />
-      {noun}を追加
+      {/* 長いほうの幅を常に取り、品目と店を切り替えてもボタンの幅を変えない */}
+      <span className="grid">
+        {VIEW_OPTIONS.map(({ value, label }) => (
+          <span
+            key={value}
+            className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${
+              value === catalogView ? '' : 'invisible'
+            }`}
+          >
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            {label}を追加
+          </span>
+        ))}
+      </span>
     </Button>
   )
 
@@ -1166,11 +1179,22 @@ export function FoldersPage({
     </Button>
   )
   // スマホでは、記録の枠の見出しに追加のボタンを置く。記録がないときも同じ位置に出す
+  // 単価の基準が全部同じなら、行ごとに繰り返さず見出しに一度だけ出す
+  const firstUnit = listedRecords?.[0]?.unit
+  const sharedUnit =
+    !isLargeScreen && listedRecords?.every((r) => r.unit === firstUnit)
+      ? firstUnit
+      : undefined
   const mobileRecordsHeading = !isLargeScreen && (
     <div className="flex items-center justify-between gap-2">
       <h3 className="font-bold">
         記録
         {recordCountText}
+        {sharedUnit && (
+          <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
+            {priceBasisLabel(sharedUnit, defaultBasis(sharedUnit))}
+          </span>
+        )}
       </h3>
       {addRecordButton}
     </div>
@@ -1389,6 +1413,7 @@ export function FoldersPage({
                   onEdit={() => setEditingRecord(record)}
                   onDelete={() => setDeletingRecord(record)}
                   swipeToDelete={!isLargeScreen}
+                  hidePriceUnit={sharedUnit != null}
                 />
               ))}
             </ul>

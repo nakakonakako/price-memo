@@ -32,7 +32,7 @@ export function Auth() {
           単価メモ
         </h1>
         <p className="mt-4 text-sm leading-6 text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
-          値段と内容量を記録して、店頭で前の値段と比べられます。
+          店頭で前の値段と比べられます
         </p>
         <Button
           onClick={() => void handleGoogleLogin()}
