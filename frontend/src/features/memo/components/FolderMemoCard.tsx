@@ -139,6 +139,9 @@ export function FolderMemoCard({
   /** null は今日。日をまたいでも、前の日のまま残さない */
   const [recordedAtChoice, setRecordedAtChoice] = useState<string | null>(null)
   const recordedAt = recordedAtChoice ?? today
+  /** スマホでは、比べるだけのときに場所を取らないよう、記録の入力を閉じておく */
+  const [recordOpen, setRecordOpen] = useState(false)
+  const recordFieldsRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
@@ -187,6 +190,7 @@ export function FolderMemoCard({
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
     clearMessages()
+    setRecordOpen(false)
   }
   // 画面の向きが変わって1列になっても、入力していた品目を開いたままにする
   const [wasSplit, setWasSplit] = useState(isSplit)
@@ -291,6 +295,7 @@ export function FolderMemoCard({
         note: note.trim() || null,
       })
       setSavedMsg('記録しました')
+      setRecordOpen(false)
       setNote('')
       setStatsUnit(created.unit)
       onSaved(created)
@@ -407,11 +412,12 @@ export function FolderMemoCard({
     </div>
   )
 
-  const trialUnitPrice = (
-    <p className="flex items-baseline justify-between gap-2">
+  // 値段と内容量が入るまでは出さない
+  const trialUnitPrice = trialValue != null && (
+    <p className="flex items-baseline gap-2">
       <span className="text-sm text-[var(--rm-text-secondary)]">単価</span>
       <span className="rm-amount text-xl font-bold">
-        {trialValue == null ? '—' : formatYen(trialValue, 1)}
+        {formatYen(trialValue, 1)}
         <span className="ml-1 text-sm font-normal text-[var(--rm-text-muted)]">
           {valueLabelFor(unit, trialBasis)}
         </span>
@@ -419,68 +425,81 @@ export function FolderMemoCard({
     </p>
   )
 
-  const recordFields = (
-    <>
-      {/* 上は比べるだけの入力、線から下は記録するための入力 */}
-      <div
-        className={`border-t border-[var(--rm-border-subtle)] ${isSplit ? 'space-y-3 pt-4' : 'space-y-2 pt-2'}`}
-      >
-        <h3 className={isSplit ? 'text-base font-bold' : 'sr-only'}>
-          この値段を記録
-        </h3>
-        <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-3">
-          <div className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
-            <label
-              htmlFor={recordStoreId}
-              className="block text-sm text-[var(--rm-text-secondary)]"
-            >
-              店
-            </label>
-            <StoreField
-              id={recordStoreId}
-              value={recordStore}
-              onChange={setRecordStoreChoice}
-              listInFlow={!isSplit}
-              className={fieldClass}
-            />
-          </div>
-          <label className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
-            <span className="block text-sm text-[var(--rm-text-secondary)]">
-              日付
-            </span>
-            <DateInput
-              wrapClassName="px-2.5"
-              value={recordedAt}
-              onChange={(e) =>
-                setRecordedAtChoice(
-                  e.target.value === today ? null : e.target.value,
-                )
-              }
-            />
-          </label>
-        </div>
-        <div className="flex items-end gap-2 sm:gap-3">
-          <label className="min-w-0 flex-1 max-lg:space-y-0.5 lg:space-y-1">
-            <span className="block text-sm text-[var(--rm-text-secondary)]">
-              補足（任意）
-            </span>
-            <input
-              type="text"
-              className={fieldClass}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-          <Button
-            type="submit"
-            disabled={saving || trialValue == null}
-            className="shrink-0 max-sm:min-h-10"
-          >
-            {saving ? '保存中...' : '記録する'}
-          </Button>
-        </div>
-      </div>
+  const toggleRecordFields = () => {
+    clearMessages()
+    setRecordOpen(!recordOpen)
+    if (recordOpen) return
+    // 下の方で開いても、「記録する」まで見えるところへ送る
+    requestAnimationFrame(() =>
+      recordFieldsRef.current?.scrollIntoView?.({ block: 'nearest' }),
+    )
+  }
 
+  const recordFields = (
+    // 上は比べるだけの入力、線から下は記録するための入力
+    <div
+      ref={recordFieldsRef}
+      className={`border-t border-[var(--rm-border-subtle)] ${isSplit ? 'space-y-3 pt-4' : 'scroll-mb-36 space-y-2 pt-2'}`}
+    >
+      <h3 className={isSplit ? 'text-base font-bold' : 'sr-only'}>
+        この値段を記録
+      </h3>
+      <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-3">
+        <div className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
+          <label
+            htmlFor={recordStoreId}
+            className="block text-sm text-[var(--rm-text-secondary)]"
+          >
+            店
+          </label>
+          <StoreField
+            id={recordStoreId}
+            value={recordStore}
+            onChange={setRecordStoreChoice}
+            listInFlow={!isSplit}
+            className={fieldClass}
+          />
+        </div>
+        <label className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
+          <span className="block text-sm text-[var(--rm-text-secondary)]">
+            日付
+          </span>
+          <DateInput
+            wrapClassName="px-2.5"
+            value={recordedAt}
+            onChange={(e) =>
+              setRecordedAtChoice(
+                e.target.value === today ? null : e.target.value,
+              )
+            }
+          />
+        </label>
+      </div>
+      <div className="flex items-end gap-2 sm:gap-3">
+        <label className="min-w-0 flex-1 max-lg:space-y-0.5 lg:space-y-1">
+          <span className="block text-sm text-[var(--rm-text-secondary)]">
+            補足（任意）
+          </span>
+          <input
+            type="text"
+            className={fieldClass}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
+        <Button
+          type="submit"
+          disabled={saving || trialValue == null}
+          className="shrink-0 max-sm:min-h-10"
+        >
+          {saving ? '保存中...' : '記録する'}
+        </Button>
+      </div>
+    </div>
+  )
+
+  const saveResult = (
+    <>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {savedMsg && (
         <p role="status" className="text-sm text-[var(--rm-success)]">
@@ -503,8 +522,22 @@ export function FolderMemoCard({
       </div>
       {trialInputs}
 
-      {trialUnitPrice}
-      {recordFields}
+      {trialValue != null && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          {trialUnitPrice}
+          <Button
+            type="button"
+            variant="secondary"
+            aria-expanded={recordOpen}
+            onClick={toggleRecordFields}
+            className="ml-auto max-sm:min-h-10 max-lg:px-3"
+          >
+            {recordOpen ? '閉じる' : 'この値段を記録'}
+          </Button>
+        </div>
+      )}
+      {recordOpen && recordFields}
+      {saveResult}
     </form>
   )
 
@@ -788,8 +821,10 @@ export function FolderMemoCard({
                     見つけた値段
                   </h3>
                   {trialInputs}
-                  {trialUnitPrice}
+                  {/* 出たときに下の欄が動かないよう、場所は空けておく */}
+                  <div className="min-h-7">{trialUnitPrice}</div>
                   {recordFields}
+                  {saveResult}
                 </form>
               </div>
             </div>
