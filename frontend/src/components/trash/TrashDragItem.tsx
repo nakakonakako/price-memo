@@ -92,7 +92,7 @@ export function TrashDragItem({
         margin: 0,
       })
     }
-    moveDrag(e.clientX, e.clientY)
+    moveDrag(e.clientX, e.clientY, e.clientY - s.offsetY + s.height / 2)
   }
 
   const clearLift = () => {

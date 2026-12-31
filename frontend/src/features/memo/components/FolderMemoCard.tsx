@@ -1,4 +1,7 @@
 import {
+  lazy,
+  Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -21,6 +24,7 @@ import { DateInput } from '@/components/DateInput'
 import { StoreField } from '@/components/StoreField'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
+import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { UnitField } from '@/features/records/components/UnitField'
 import { createRecord } from '@/features/records/api/recordsApi'
@@ -31,6 +35,7 @@ import {
   todayISODate,
   unitLabel,
 } from '@/features/records/utils/unitPrice'
+import { scrollToRecord } from '@/lib/scrollToRecord'
 import { toUserMessage } from '@/lib/userError'
 import {
   canCompareToStats,
@@ -78,7 +83,11 @@ type Props = {
   onSelect?: () => void
 }
 
-const RECENT_RECORD_LIMIT = 5
+const FolderTrendPanel = lazy(() =>
+  import('@/features/trends/components/FolderTrendPanel').then((m) => ({
+    default: m.FolderTrendPanel,
+  })),
+)
 
 export function FolderMemoCard({
   folderId,
@@ -724,7 +733,7 @@ export function FolderMemoCard({
         selected &&
         detailContainer != null &&
         createPortal(
-          <div className="grid items-start gap-4 2xl:grid-cols-2">
+          <div className="grid gap-4 2xl:h-full 2xl:grid-cols-2 2xl:grid-rows-[auto_minmax(16rem,1fr)]">
             <div className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:p-5">
               <div className="flex flex-wrap items-start gap-2">
                 <h2 className="min-w-0 pt-1 text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
@@ -742,10 +751,17 @@ export function FolderMemoCard({
               {unitToggle}
               {compareForm}
             </div>
-            <RecentRecords
-              records={statsRecords.filter((r) => r.unit === activeStats?.unit)}
-              valueLabel={activeStats?.valueLabel ?? ''}
-            />
+            {activeStats && (
+              <MemoRecords
+                // 単位を変えたら、グラフの単位と選択も最初から始める
+                key={activeStats.unit}
+                folderId={folderId}
+                records={statsRecords.filter(
+                  (r) => r.unit === activeStats.unit,
+                )}
+                valueLabel={activeStats.valueLabel}
+              />
+            )}
           </div>,
           detailContainer,
         )}
@@ -753,57 +769,111 @@ export function FolderMemoCard({
   )
 }
 
-/** 比べた値段の元になった記録。新しい順に少しだけ出し、残りはフォルダで見る */
-function RecentRecords({
+/**
+ * 比べた値段の元になった記録と、その推移。広い画面では、比較欄の右に記録、
+ * 下の残りいっぱいにグラフを置く。グラフと記録は選択を共有する。
+ */
+function MemoRecords({
+  folderId,
   records,
   valueLabel,
 }: {
+  folderId: string
   records: PriceRecord[]
   valueLabel: string
 }) {
-  if (records.length === 0) return null
-  const recent = [...records]
-    .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
-    .slice(0, RECENT_RECORD_LIMIT)
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const focusFromChart = useCallback((recordId: string | null) => {
+    setFocusedId(recordId)
+    scrollToRecord(listRef.current, recordId)
+  }, [])
+  const selection = useMemo(
+    () => ({ recordId: focusedId, onChange: focusFromChart }),
+    [focusFromChart, focusedId],
+  )
+  const sorted = useMemo(
+    () =>
+      [...records].sort((a, b) => b.recorded_at.localeCompare(a.recorded_at)),
+    [records],
+  )
+
   return (
-    <section className="rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-4 xl:p-5">
-      <h3 className="font-bold">
-        最近の記録
-        <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
-          {valueLabel}
-        </span>
-      </h3>
-      <ul className="mt-2 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)]">
-        {recent.map((record) => {
-          const basis = defaultBasis(record.unit)
-          const value = trialDisplayValue(
-            record.price,
-            record.amount,
-            record.unit,
-            basis,
-          )
-          return (
-            <li key={record.id} className="flex items-baseline gap-3 py-2">
-              <span className="rm-amount w-12 shrink-0 text-sm text-[var(--rm-text-muted)]">
-                {formatShortRecordedAt(record.recorded_at)}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {record.store_name}
-              </span>
-              <span className="rm-amount hidden text-sm text-[var(--rm-text-secondary)] xl:inline">
-                {formatYen(record.price, 0)} / {record.amount}
-                {unitLabel(record.unit)}
-              </span>
-              {value != null && (
-                <span className="rm-amount w-16 text-right font-bold">
-                  {formatYen(value, 1)}
+    <>
+      {/* 高さは比較欄に合わせ、入りきらない記録はこの中でスクロールする */}
+      <section
+        aria-label="記録"
+        className="rm-card flex min-w-0 flex-col rounded-[var(--rm-radius-panel)] p-4 max-2xl:order-last xl:p-5 2xl:h-0 2xl:min-h-full"
+      >
+        <h3 className="font-bold">
+          記録
+          <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
+            {records.length}件（{valueLabel}）
+          </span>
+        </h3>
+        <ul
+          ref={listRef}
+          className="-mx-2 mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] 2xl:overflow-y-auto"
+        >
+          {sorted.map((record) => {
+            const value = trialDisplayValue(
+              record.price,
+              record.amount,
+              record.unit,
+              defaultBasis(record.unit),
+            )
+            return (
+              <li
+                key={record.id}
+                data-record-id={record.id}
+                onMouseEnter={() => setFocusedId(record.id)}
+                className={`flex items-baseline gap-3 rounded-md px-2 py-2 transition-colors ${
+                  record.id === focusedId
+                    ? 'bg-[var(--rm-surface-subtle)] shadow-[inset_0_0_0_1px_var(--rm-primary-border)]'
+                    : ''
+                }`}
+              >
+                <span className="rm-amount w-16 shrink-0 text-sm text-[var(--rm-text-muted)]">
+                  {formatShortRecordedAt(record.recorded_at)}
                 </span>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </section>
+                <span className="min-w-0 flex-1 truncate">
+                  {record.store_name}
+                </span>
+                <span className="rm-amount hidden text-sm text-[var(--rm-text-secondary)] xl:inline">
+                  {formatYen(record.price, 0)} / {record.amount}
+                  {unitLabel(record.unit)}
+                </span>
+                {value != null && (
+                  <span className="rm-amount w-16 text-right font-bold">
+                    {formatYen(value, 1)}
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+      {/* 1件だけでは推移にならない */}
+      {records.length > 1 && (
+        <div className="min-w-0 2xl:col-span-2">
+          <Suspense
+            fallback={
+              <div className="rm-card h-full rounded-[var(--rm-radius-panel)] p-5">
+                <LoadingMessage />
+              </div>
+            }
+          >
+            <FolderTrendPanel
+              folderId={folderId}
+              records={records}
+              selection={selection}
+              detailClassName="2xl:hidden"
+              chartOnly
+            />
+          </Suspense>
+        </div>
+      )}
+    </>
   )
 }
 

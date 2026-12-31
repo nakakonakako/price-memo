@@ -12,15 +12,44 @@ const shifts = (draggedId: string, beforeId: string | null | undefined) =>
   Object.fromEntries(reorderShifts(slots, draggedId, beforeId))
 
 describe('insertBeforeAt', () => {
-  it('uses the middle of each row as it was when the drag started', () => {
-    expect(insertBeforeAt(slots, 'c', 10)).toBe('a')
-    expect(insertBeforeAt(slots, 'c', 30)).toBe('b')
-    expect(insertBeforeAt(slots, 'a', 80)).toBe('c')
-    expect(insertBeforeAt(slots, 'a', 140)).toBeNull()
+  // 高さ60・間隔4の同じ行が並ぶ
+  const rows: ReorderSlot[] = ['a', 'b', 'c', 'd'].map((id, index) => ({
+    id,
+    top: index * 64,
+    height: 60,
+  }))
+  const centerOf = (index: number) => index * 64 + 30
+
+  it('needs the same distance upward and downward', () => {
+    const start = centerOf(1)
+    expect(insertBeforeAt(rows, 'b', start - 54, undefined)).toBe('c')
+    expect(insertBeforeAt(rows, 'b', start - 56, undefined)).toBe('a')
+    expect(insertBeforeAt(rows, 'b', start + 54, undefined)).toBe('c')
+    expect(insertBeforeAt(rows, 'b', start + 56, undefined)).toBe('d')
+  })
+
+  it('does not swap back while the row rests on its new place', () => {
+    const settled = centerOf(0)
+    expect(insertBeforeAt(rows, 'b', settled, 'a')).toBe('a')
+    expect(insertBeforeAt(rows, 'b', settled + 40, 'a')).toBe('a')
+    expect(insertBeforeAt(rows, 'b', settled + 56, 'a')).toBe('c')
+  })
+
+  it('passes several rows in one move, to either end', () => {
+    expect(insertBeforeAt(rows, 'a', 1000, undefined)).toBeNull()
+    expect(insertBeforeAt(rows, 'd', -1000, undefined)).toBe('a')
+    expect(insertBeforeAt(rows, 'd', -1000, null)).toBe('a')
+  })
+
+  it('settles even when a short row crosses a tall one', () => {
+    expect(insertBeforeAt(slots, 'a', 74, undefined)).toBe('c')
+    expect(insertBeforeAt(slots, 'a', 30, 'c')).toBe('b')
   })
 
   it('follows the list when it scrolls during the drag', () => {
-    expect(insertBeforeAt(slots, 'c', 10, -44)).toBe('b')
+    expect(insertBeforeAt(rows, 'b', centerOf(1) - 64, undefined, -64)).toBe(
+      'c',
+    )
   })
 })
 
