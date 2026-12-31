@@ -969,5 +969,5 @@ function StatCell({
 
 function diffColorClass(diff: number) {
   if (isSameComparisonDiff(diff)) return 'text-[var(--rm-text-muted)]'
-  return diff < -0.005 ? 'text-[var(--rm-success)]' : 'text-[var(--rm-warning)]'
+  return diff < -0.005 ? 'text-[var(--rm-success)]' : 'text-[var(--rm-danger)]'
 }
