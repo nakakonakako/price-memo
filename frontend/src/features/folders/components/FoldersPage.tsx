@@ -77,7 +77,7 @@ import { folderSearchText, folderSortKey } from '../utils/folderName'
 import { PriceSummaryTable } from '@/features/trends/components/PriceSummaryTable'
 import {
   priceBasisLabel,
-  summarizeByFolder,
+  summarizeByGroup,
 } from '@/features/trends/utils/aggregate'
 import { ScrollToTopButton } from '@/components/ScrollToTopButton'
 import type { FolderDetailRequest } from '../folderDetailRequest'
@@ -107,10 +107,6 @@ const nameCollator = new Intl.Collator('ja', {
   numeric: true,
   sensitivity: 'base',
 })
-
-function storeItemKeyOf(item: { folderId: string; unit: string }) {
-  return JSON.stringify([item.folderId, item.unit])
-}
 
 function sortRecordsByDateDesc(rows: PriceRecord[]) {
   return [...rows].sort((a, b) => {
@@ -188,8 +184,8 @@ export function FoldersPage({
   const recordListRef = useRef<HTMLUListElement>(null)
   /** 追加・変更した直後の記録。グラフと一覧の両方で見せる */
   const [changedRecord, setChangedRecord] = useState<PriceRecord | null>(null)
-  /** 店の詳細で、記録を1品目に絞るときのキー（品目と単位） */
-  const [storeItemKey, setStoreItemKey] = useState<string | null>(null)
+  /** 表で選んで記録を絞るときのキー（開いている品目か店・行・単位） */
+  const [groupKey, setGroupKey] = useState<string | null>(null)
   const [allRecords, setAllRecords] = useState<PriceRecord[]>([])
   const [allRecordsLoaded, setAllRecordsLoaded] = useState(false)
   const [allRecordsLoading, setAllRecordsLoading] = useState(true)
@@ -601,7 +597,7 @@ export function FoldersPage({
   const openStoreDetail = (storeId: string) => {
     setOpenFolderId(null)
     setOpenStoreId(storeId)
-    setStoreItemKey(null)
+    setGroupKey(null)
     setRecordsError(null)
     setCatalogView('store')
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
@@ -667,6 +663,7 @@ export function FoldersPage({
     async (folderId: string) => {
       setOpenStoreId(null)
       setOpenFolderId(folderId)
+      setGroupKey(null)
       setRecordsError(null)
       setFolderLoadFailedId(null)
       setCatalogView('folder')
@@ -823,22 +820,35 @@ export function FoldersPage({
     [folders],
   )
 
-  const storeItems = useMemo(
-    () =>
-      detailStore && detailRecords ? summarizeByFolder(detailRecords) : [],
-    [detailRecords, detailStore],
-  )
-  const storeItem =
-    storeItems.find((item) => storeItemKeyOf(item) === storeItemKey) ?? null
-  const listedRecords = storeItem
-    ? detailRecords?.filter(
-        (r) => r.folder_id === storeItem.folderId && r.unit === storeItem.unit,
-      )
-    : detailRecords
-
   const canShowTrend =
     isLargeScreen && detailFolder != null && (detailRecords?.length ?? 0) > 0
   const showTrend = canShowTrend && trendOpen
+
+  // 品目の詳細では店ごと、店の詳細では品目ごとにまとめる
+  const groupOf = (record: PriceRecord) =>
+    detailFolder ? record.store_name : record.folder_id
+  const groupNameOf = (group: string) =>
+    detailFolder ? group : (folderNames.get(group) ?? '—')
+  const groupKeyOf = (group: string, unit: string) =>
+    JSON.stringify([detailFolder?.id ?? detailStore?.id, group, unit])
+  const groups =
+    isLargeScreen && detailRecords
+      ? summarizeByGroup(detailRecords, groupOf)
+      : []
+  // 推移を開いたときの店別の単価と、並び順をそろえる
+  if (detailFolder) {
+    groups.sort((a, b) => a.group.localeCompare(b.group, 'ja'))
+  }
+  const groupsShareUnit = new Set(groups.map((g) => g.unit)).size === 1
+  const selectedGroup =
+    groups.find((g) => groupKeyOf(g.group, g.unit) === groupKey) ?? null
+  // 推移を開いている間は、店の選択はグラフだけに効かせる
+  const listGroup = showTrend ? null : selectedGroup
+  const listedRecords = listGroup
+    ? detailRecords?.filter(
+        (r) => groupOf(r) === listGroup.group && r.unit === listGroup.unit,
+      )
+    : detailRecords
 
   const focusRecordFromChart = useCallback((recordId: string | null) => {
     setFocusedRecordId(recordId)
@@ -848,6 +858,8 @@ export function FoldersPage({
   const showChangedRecord = (record: PriceRecord) => {
     setChangedRecord(record)
     setFocusedRecordId(record.id)
+    // 絞り込みで隠れる記録なら、すべて表示に戻す
+    if (groupKeyOf(groupOf(record), record.unit) !== groupKey) setGroupKey(null)
   }
   useEffect(() => {
     if (changedRecord) scrollToRecord(recordListRef.current, changedRecord.id)
@@ -1098,17 +1110,18 @@ export function FoldersPage({
             {detailName}
           </h2>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {isLargeScreen && editButtons}
             {canShowTrend && (
               <Button
-                variant="secondary"
+                variant="accent"
                 aria-expanded={trendOpen}
                 className="max-xl:px-3"
-                onClick={() => setTrendOpen((open) => !open)}
+                onClick={() => {
+                  if (trendOpen) setGroupKey(null)
+                  setTrendOpen(!trendOpen)
+                }}
               >
-                <ChartLine
-                  aria-hidden="true"
-                  className="h-4 w-4 max-xl:hidden"
-                />
+                <ChartLine aria-hidden="true" className="h-4 w-4" />
                 {/* 長いほうの幅を常に取り、開閉しても隣のボタンを動かさない */}
                 <span className="grid">
                   <span
@@ -1124,7 +1137,6 @@ export function FoldersPage({
                 </span>
               </Button>
             )}
-            {isLargeScreen && editButtons}
             <Button onClick={openAddRecord} className="lg:max-xl:px-3">
               <Plus aria-hidden="true" className="h-4 w-4 lg:max-xl:hidden" />
               記録を追加
@@ -1159,13 +1171,15 @@ export function FoldersPage({
           </EmptyState>
         </div>
       ) : (
-        // 広い画面では、推移を開くと上にグラフ、下に店別の単価と記録。店は左に表、右に記録
+        // 広い画面では、左に店別か品目別の単価、右に記録。推移を開くと、その上にグラフを足す
         <div
           className={`grid gap-4 split:flex-1 ${
             showTrend
               ? 'split:min-h-[32rem] split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] split:grid-rows-[minmax(18rem,1.3fr)_minmax(13rem,1fr)]'
               : `split:min-h-0 split:grid-rows-[minmax(0,1fr)] ${
-                  detailFolder ? '' : 'split:grid-cols-2'
+                  detailFolder
+                    ? 'split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
+                    : 'split:grid-cols-2'
                 }`
           }`}
         >
@@ -1182,26 +1196,45 @@ export function FoldersPage({
                 records={detailRecords}
                 selection={chartSelection}
                 revealRecord={changedRecord}
+                initialStore={
+                  selectedGroup && {
+                    name: selectedGroup.group,
+                    unit: selectedGroup.unit,
+                  }
+                }
                 layout="folder"
               />
             </Suspense>
           )}
-          {isLargeScreen && detailStore && (
-            <div className="min-h-0 min-w-0 split:overflow-y-auto">
+          {isLargeScreen && !showTrend && (
+            // 品目の詳細で縦に並ぶ幅では、記録の一覧を優先して出さない
+            <div
+              className={`min-h-0 min-w-0 split:overflow-y-auto ${
+                detailFolder ? 'max-split:hidden' : ''
+              }`}
+            >
               <PriceSummaryTable
-                title="品目別の単価"
-                nameLabel="品目"
-                hint="品目を選ぶと記録を絞り込みます"
-                rows={storeItems.map((item) => ({
-                  key: storeItemKeyOf(item),
-                  name: folderNames.get(item.folderId) ?? '—',
-                  unitText: priceBasisLabel(item.unit, item.basis),
-                  count: item.count,
-                  avg: item.avg,
-                  min: item.min,
+                title={detailFolder ? '店別の単価' : '品目別の単価'}
+                note={
+                  detailFolder && groupsShareUnit
+                    ? priceBasisLabel(groups[0].unit, groups[0].basis)
+                    : undefined
+                }
+                nameLabel={detailFolder ? '店' : '品目'}
+                hint={`${detailFolder ? '店' : '品目'}を選ぶと記録を絞り込みます`}
+                rows={groups.map((g) => ({
+                  key: groupKeyOf(g.group, g.unit),
+                  name: groupNameOf(g.group),
+                  unitText:
+                    detailFolder && groupsShareUnit
+                      ? undefined
+                      : priceBasisLabel(g.unit, g.basis),
+                  count: g.count,
+                  avg: g.avg,
+                  min: g.min,
                 }))}
-                selectedKey={storeItem ? storeItemKey : null}
-                onSelect={setStoreItemKey}
+                selectedKey={selectedGroup ? groupKey : null}
+                onSelect={setGroupKey}
               />
             </div>
           )}
@@ -1216,14 +1249,14 @@ export function FoldersPage({
               <h3 className="font-bold">
                 記録
                 <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
-                  {storeItem && `${folderNames.get(storeItem.folderId) ?? ''} `}
+                  {listGroup && `${groupNameOf(listGroup.group)} `}
                   {listedRecords.length}件
                 </span>
               </h3>
-              {storeItem && (
+              {listGroup && (
                 <button
                   type="button"
-                  onClick={() => setStoreItemKey(null)}
+                  onClick={() => setGroupKey(null)}
                   className="rounded-sm text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
                 >
                   すべて表示
