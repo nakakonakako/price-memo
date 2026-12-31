@@ -4,6 +4,7 @@ import {
   supportsPerHundred,
   unitLabel,
   unitPrice,
+  unitsByUse,
 } from '@/features/records/utils/unitPrice'
 
 export type PriceBasis = 'per_unit' | 'per_100'
@@ -26,20 +27,7 @@ export type StoreSummary = {
 }
 
 export function dominantUnit(records: PriceRecord[]): PriceUnit | null {
-  if (records.length === 0) return null
-  const counts = new Map<PriceUnit, number>()
-  for (const r of records) {
-    counts.set(r.unit, (counts.get(r.unit) ?? 0) + 1)
-  }
-  let best: PriceUnit | null = null
-  let bestCount = -1
-  for (const [unit, count] of counts) {
-    if (count > bestCount) {
-      best = unit
-      bestCount = count
-    }
-  }
-  return best
+  return unitsByUse(records)[0] ?? null
 }
 
 export function recordValue(

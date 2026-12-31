@@ -62,4 +62,34 @@ describe('RecordForm validation', () => {
     expect(onSubmit).not.toHaveBeenCalled()
     expect(alerts()).toEqual(['0より大きく', '未入力です'])
   })
+
+  it('starts with the most used unit until another one is chosen', () => {
+    const onSubmit = vi.fn()
+    const props = {
+      folderId: 'folder-a',
+      initial: {
+        recorded_at: '2026-01-15',
+        store_name: '店A',
+        price: '100',
+        amount: '2',
+        unit: 'g',
+        note: '',
+      },
+      onSubmit,
+    }
+    const submittedUnit = () => {
+      fireEvent.click(screen.getByRole('button', { name: '追加する' }))
+      return onSubmit.mock.lastCall?.[0].unit
+    }
+    const { rerender } = render(<RecordForm {...props} autoUnit />)
+    expect(submittedUnit()).toBe('g')
+
+    // 店から追加するときは、品目を選んだあとに単位が決まる
+    rerender(<RecordForm {...props} autoUnit preferredUnits={['個', 'g']} />)
+    expect(submittedUnit()).toBe('個')
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'ml' } })
+    rerender(<RecordForm {...props} autoUnit preferredUnits={['g']} />)
+    expect(submittedUnit()).toBe('ml')
+  })
 })

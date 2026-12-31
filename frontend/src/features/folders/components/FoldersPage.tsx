@@ -42,7 +42,7 @@ import {
   type RecordFormState,
 } from '@/features/records/components/recordFormUtils'
 import type { PriceRecord } from '@/features/records/types'
-import { formatYen } from '@/features/records/utils/unitPrice'
+import { formatYen, unitsByUse } from '@/features/records/utils/unitPrice'
 import { getCurrentAuthUserId } from '@/lib/authIdentity'
 import type { PriceMemoTable } from '@/lib/externalSync'
 import { getResumeSyncGeneration } from '@/lib/resumeSync'
@@ -493,9 +493,8 @@ export function FoldersPage({
         )
       : undefined)
 
-  const preferredUnitsOf = (folderId: string) => [
-    ...new Set((getFolderRecords(folderId) ?? []).map((r) => r.unit)),
-  ]
+  const preferredUnitsOf = (folderId: string) =>
+    unitsByUse(getFolderRecords(folderId) ?? [])
 
   const finalizeStoreRemoved = (storeId: string, epoch?: number) => {
     if (openStoreId === storeId) setOpenStoreId(null)
@@ -1276,6 +1275,7 @@ export function FoldersPage({
             mobilePriceBeforeQuantity
             initial={addRecordInitial ?? emptyRecordForm()}
             preferredUnits={preferredUnitsOf(addingFolder.id)}
+            autoUnit={addRecordInitial == null}
             busy={addingBusy}
             onCancel={closeAddingRecord}
             onSubmit={async (input) => {
@@ -1327,6 +1327,7 @@ export function FoldersPage({
               store_name: addingForStore.name,
             }}
             preferredUnits={preferredUnitsOf(storeAddFolderId)}
+            autoUnit
             busy={addingBusy}
             onCancel={closeAddingForStore}
             onSubmit={async (input) => {
