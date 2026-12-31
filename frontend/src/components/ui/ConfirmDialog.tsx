@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
+import { useBackToClose } from '@/hooks/useBackToClose'
 
 interface ConfirmDialogProps {
   isOpen: boolean
@@ -25,6 +26,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onCancel,
 }) => {
   const cancelRef = useRef<HTMLButtonElement>(null)
+  useBackToClose(isOpen, () => {
+    if (!isBusy) onCancel()
+  })
 
   useEffect(() => {
     if (!isOpen) return
