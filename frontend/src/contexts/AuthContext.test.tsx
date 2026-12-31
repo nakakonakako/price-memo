@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { AuthProvider, useAuth } from './AuthContext'
-import { resetAuthIdentityForTests } from '@/lib/authIdentity'
+import { getDemoFetch, setDemoFetch } from '@/demo/demoMode'
+import { getCurrentAuthUserId, resetAuthIdentityForTests } from '@/lib/authIdentity'
 import { resetStoresCacheForTests } from '@/features/stores/api/storesCache'
 
 const getSession = vi.fn()
@@ -126,5 +127,44 @@ describe('AuthContext', () => {
     await waitFor(() => {
       expect(signOut).toHaveBeenCalledWith({ scope: 'local' })
     })
+  })
+
+  it('keeps the demo while another tab signs in, then shows that session after the demo', async () => {
+    getSession.mockResolvedValue({ data: { session: null } })
+    function DemoProbe() {
+      const { isDemo, startDemo, logout } = useAuth()
+      return (
+        <button
+          type="button"
+          onClick={() => void (isDemo ? logout() : startDemo())}
+        >
+          {isDemo ? 'デモを終了' : 'デモを始める'}
+        </button>
+      )
+    }
+    render(
+      <AuthProvider>
+        <AuthProbe />
+        <DemoProbe />
+      </AuthProvider>,
+    )
+    const userId = () => screen.getByTestId('session').dataset.userId
+    await waitFor(() => expect(userId()).toBe('none'))
+
+    act(() => screen.getByText('デモを始める').click())
+    await screen.findByText('デモを終了')
+    expect(userId()).toBe('demo-user')
+    expect(getDemoFetch()).not.toBeNull()
+
+    act(() => authCallback?.('SIGNED_IN', { user: { id: 'user-a' } }))
+    expect(userId()).toBe('demo-user')
+    expect(getCurrentAuthUserId()).toBe('demo-user')
+
+    act(() => screen.getByText('デモを終了').click())
+    await waitFor(() => expect(userId()).toBe('user-a'))
+    expect(getCurrentAuthUserId()).toBe('user-a')
+    expect(getDemoFetch()).toBeNull()
+    expect(signOut).not.toHaveBeenCalled()
+    setDemoFetch(null)
   })
 })

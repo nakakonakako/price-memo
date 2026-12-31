@@ -10,6 +10,8 @@
 - 値段推移: [docs/spec-trends.md](./docs/spec-trends.md)
 - 概要: [docs/project-overview.md](./docs/project-overview.md)
 
+ログイン画面の「ログインせずに試す」から、見本データ入りのデモを使えます。入力した内容はブラウザの中だけで扱われ、再読み込みすると消えます。
+
 ## やること / やらないこと
 
 | やる | やらない |

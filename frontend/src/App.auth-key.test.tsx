@@ -208,4 +208,15 @@ describe('App auth-keyed remount', () => {
     expect(toastSuccess).toHaveBeenCalledWith('データを削除しました')
     expect(screen.queryByTestId('delete-data')).toBeNull()
   })
+
+  it('does not open a realtime connection in the demo', () => {
+    useAuth.mockReturnValue({
+      session: mockSession('demo-user'),
+      isLoading: false,
+      isDemo: true,
+      logout: vi.fn(),
+    })
+    render(<App />)
+    expect(realtimeMocks.subscribe).not.toHaveBeenCalled()
+  })
 })

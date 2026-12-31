@@ -1,11 +1,24 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
+import { useAuth } from '@/contexts/AuthContext'
 import { DataHandlingDisclosure } from '@/features/data-management/components/DataHandlingDisclosure'
 import { supabase } from '@/lib/supabase'
 
 export function Auth() {
   const [isLoading, setIsLoading] = useState(false)
+  const { startDemo } = useAuth()
+
+  const handleStartDemo = async () => {
+    setIsLoading(true)
+    try {
+      await startDemo()
+    } catch (error) {
+      console.error('Failed to start the demo:', error)
+      toast.error('デモを開けませんでした。もう一度お試しください。')
+      setIsLoading(false)
+    }
+  }
 
   const handleGoogleLogin = async () => {
     setIsLoading(true)
@@ -40,6 +53,14 @@ export function Auth() {
           className="mt-6 w-full"
         >
           {isLoading ? '処理中...' : 'Googleでログイン'}
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void handleStartDemo()}
+          disabled={isLoading}
+          className="mt-3 w-full"
+        >
+          ログインせずに試す
         </Button>
         <DataHandlingDisclosure className="mt-4 inline-flex min-h-11 items-center text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]" />
       </div>

@@ -1,4 +1,5 @@
 import { assertRowsAffected, normalizeMutationError } from '@/lib/appError'
+import { requireCurrentUser } from '@/lib/currentUser'
 import { supabase } from '@/lib/supabase'
 import type { PriceFolder } from '@/features/folders/types'
 
@@ -48,12 +49,7 @@ export async function listMemoItems(): Promise<PriceMemoItem[]> {
 }
 
 export async function addMemoItem(folderId: string): Promise<PriceMemoItem> {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-  if (userError) throw userError
-  if (!user) throw new Error('ログインが必要です')
+  const user = await requireCurrentUser()
 
   const { data: existing } = await supabase
     .from('price_memo_items')
@@ -94,12 +90,7 @@ export async function addMemoItem(folderId: string): Promise<PriceMemoItem> {
 }
 
 export async function removeMemoItem(folderId: string): Promise<void> {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-  if (userError) throw userError
-  if (!user) throw new Error('ログインが必要です')
+  const user = await requireCurrentUser()
 
   const { data, error } = await supabase
     .from('price_memo_items')

@@ -4,6 +4,7 @@ import {
 } from '@/lib/appError'
 import { getCurrentAuthUserId } from '@/lib/authIdentity'
 import { bumpRecordsRevision, bumpStoresRevision } from '@/lib/catalogSync'
+import { requireCurrentUser } from '@/lib/currentUser'
 import { supabase } from '@/lib/supabase'
 import type { PriceStore } from '../types'
 import { equalsSearchQuery, matchesSearchQuery } from '@/lib/kanaSearch'
@@ -100,12 +101,7 @@ async function reconcileRenameAfterFailure(
 export async function createStore(name: string): Promise<PriceStore> {
   const startEpoch = getStoresCacheEpoch()
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-  if (userError) throw userError
-  if (!user) throw new Error('ログインが必要です')
+  const user = await requireCurrentUser()
 
   assertStoresMutationEpoch(startEpoch, user.id)
 
@@ -127,12 +123,7 @@ export async function createStore(name: string): Promise<PriceStore> {
 export async function renameStore(id: string, name: string): Promise<PriceStore> {
   const startEpoch = getStoresCacheEpoch()
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-  if (userError) throw userError
-  if (!user) throw new Error('ログインが必要です')
+  const user = await requireCurrentUser()
 
   assertStoresMutationEpoch(startEpoch, user.id)
 
