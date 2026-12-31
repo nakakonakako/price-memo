@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MEMO_REORDER_LONG_PRESS_MOVE_CANCEL_PX,
   MEMO_REORDER_LONG_PRESS_MS,
+  edgeScrollSpeed,
   isInteractiveReorderTarget,
   shouldCancelLongPress,
 } from './memoMobileReorderGesture'
@@ -25,5 +26,18 @@ describe('memo mobile reorder gesture thresholds', () => {
       '<div data-memo-card-toggle><span id="title">A</span></div>'
     const title = document.getElementById('title')
     expect(isInteractiveReorderTarget(title)).toBe(false)
+  })
+
+  it('scrolls only when dragged toward an edge, faster closer to it', () => {
+    const height = 800
+    expect(edgeScrollSpeed(400, 600, height)).toBe(0)
+    expect(edgeScrollSpeed(100, 600, height)).toBeLessThan(0)
+    expect(edgeScrollSpeed(60, 600, height)).toBeLessThan(
+      edgeScrollSpeed(100, 600, height),
+    )
+    expect(edgeScrollSpeed(700, 300, height)).toBeGreaterThan(0)
+    // 端の近くでつまんだだけでは動かない
+    expect(edgeScrollSpeed(100, 100, height)).toBe(0)
+    expect(edgeScrollSpeed(700, 700, height)).toBe(0)
   })
 })

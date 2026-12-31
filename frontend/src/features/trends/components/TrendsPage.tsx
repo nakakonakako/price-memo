@@ -143,12 +143,10 @@ export function TrendsPage({ active = true }: { active?: boolean }) {
       .catch(() => {})
   }, [active])
 
-  const fieldClass =
-    'w-full rm-field px-3 py-2 text-sm'
-
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-bold">値段推移</h2>
+    <section className="space-y-2">
+      {/* 画面の名前は下のタブで分かる */}
+      <h2 className="sr-only">値段推移</h2>
       {foldersLoading ? (
         <LoadingMessage>品目を読み込み中...</LoadingMessage>
       ) : folders.length === 0 ? (
@@ -161,10 +159,12 @@ export function TrendsPage({ active = true }: { active?: boolean }) {
         )
       ) : (
         <>
-          <label className="block max-w-md space-y-1">
-            <span className="text-sm text-[var(--rm-text-secondary)]">品目</span>
+          <label className="flex max-w-md items-center gap-2">
+            <span className="shrink-0 text-sm text-[var(--rm-text-secondary)]">
+              品目
+            </span>
             <select
-              className={fieldClass}
+              className="rm-field w-full min-w-0 px-3 py-2 text-sm font-bold"
               value={folderId ?? ''}
               onChange={(e) => setFolderId(e.target.value)}
             >
