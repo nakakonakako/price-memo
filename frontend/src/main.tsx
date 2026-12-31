@@ -6,6 +6,7 @@ import { AuthProvider } from '@/contexts/AuthContext'
 import { AppToaster } from '@/components/AppToaster'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
 import { isUserInteracting } from '@/lib/appUpdate'
+import { installNumberInputWheelGuard } from '@/lib/numberInputWheel'
 
 // Edits are saved to the server as they happen; only an open form or dialog
 // holds work that an automatic reload could discard.
@@ -21,6 +22,8 @@ window.addEventListener('vite:preloadError', (event) => {
   window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()))
   window.location.reload()
 })
+
+installNumberInputWheelGuard()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -34,7 +34,7 @@ describe('RecordForm validation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '追加する' }))
     expect(onSubmit).not.toHaveBeenCalled()
-    expect(alerts()).toEqual(['店を選んでください', '未入力です', '未入力です'])
+    expect(alerts()).toEqual(['店を入力してください', '未入力です', '未入力です'])
 
     fireEvent.change(screen.getByLabelText('店名'), {
       target: { value: '店A' },

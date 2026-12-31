@@ -129,6 +129,7 @@ Supabase（A の Dev または Prod）
 - PC（1024px 以上）は左のサイドバーと、一覧・詳細の2列。画面の高さに収め、列の中だけをスクロールする。スクロールする枠はバーの場所を常に空け（`rm-scrollbar-stable`）、内容が伸びても横にずれないようにする
 - スマホは上の細いヘッダー（アカウントメニュー）と下部のタブバー
 - ドラッグやスワイプでできる操作には、必ず見えるボタンも用意する
+- 数字の欄を選んだまま画面をスクロールしても値が変わらないようにする（`installNumberInputWheelGuard`）
 - 完了の通知は右下のトースト（`sonner`）、取り消せない操作の前は `ConfirmDialog`
 
 ### 4.1 UI
@@ -304,7 +305,7 @@ price-memo/
 ├── frontend/          # React SPA（Dockerfile あり）
 │   └── src/
 │       ├── components/
-│       ├── features/      # memo, folders, records, trends, guide, …
+│       ├── features/      # memo, folders, records, trends, …
 │       ├── lib/             # kanaSearch, listOrder, …
 │       └── contexts/
 ├── backend/               # FastAPI scaffold（Dockerfile あり）
@@ -338,6 +339,7 @@ price-memo/
 
 | 日付 | 内容 |
 |------|------|
+| 2026-12-31 | 記録の取り違えと抜けを防ぐ修正（ホイールによる値の変化、日付、店名、1000件を超える記録）。使っていない `axios` を削除 |
 | 2026-12-31 | AI家計簿と色・書体・部品・配置をそろえ、PC をサイドバーと2列表示に変更。使い方タブとデータ管理画面を廃止し、画面内の説明とダイアログに置き換え |
 | 2026-11-29 | ホーム画面用アイコン・favicon・Web App Manifestを追加 |
 | 2026-11-29 | ホーム画面のアプリがデプロイ後も古い版のまま残る問題に対し、HTMLの再検証キャッシュ、`/version.json` による新しい版の検知と再読み込み（入力中・ダイアログ表示中は更新の帯で案内）、遅延読み込みファイルの取得失敗時の1回だけの再読み込みを追加 |

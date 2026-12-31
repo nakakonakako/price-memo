@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -19,7 +20,9 @@ import { subscribeStoresCacheRefresh } from '@/features/stores/api/storesCache'
 import type { PriceStore } from '@/features/stores/types'
 import { subscribeCatalogRevisions } from '@/lib/catalogSync'
 import { X } from 'lucide-react'
+import { useCandidateKeys } from '@/hooks/useCandidateKeys'
 import { toUserMessage } from '@/lib/userError'
+import { CandidateList } from './CandidateList'
 
 type Props = {
   /** 見出しの label と結ぶとき */
@@ -30,7 +33,10 @@ type Props = {
   required?: boolean
   className?: string
   placeholder?: string
-  /** false … 既存店の選択のみ（比較店など） */
+  /**
+   * true … 打った名前がそのまま値になる。未登録の店は記録するときに追加される
+   * false … 既存店の選択のみ（比較店など）
+   */
   allowRegister?: boolean
   /** 指定時は店マスタではなくこの名前だけを候補にする（検索は従来どおり kanaSearch） */
   candidateNames?: readonly string[]
@@ -67,6 +73,7 @@ export function StoreField({
   const [fieldError, setFieldError] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listId = useId()
 
   const candidateStores = useMemo((): PriceStore[] | null => {
     if (candidateNames == null) return null
@@ -109,10 +116,14 @@ export function StoreField({
   useEffect(() => {
     if (!open) return
     const onDoc = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      if (rootRef.current?.contains(e.target as Node)) return
+      // iPhone では外を押しても欄から離れないので、離して閉じる
+      inputRef.current?.blur()
+      setOpen(false)
     }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
+    // ダイアログの中では mousedown が上まで届かないので、先に受け取る
+    document.addEventListener('mousedown', onDoc, true)
+    return () => document.removeEventListener('mousedown', onDoc, true)
   }, [open])
 
   const displayedQuery = open ? query : value
@@ -130,13 +141,9 @@ export function StoreField({
     !registering
 
   const showClear =
-    clearable &&
-    !disabled &&
-    !registering &&
-    displayedQuery.length > 0
+    clearable && !disabled && !registering && displayedQuery.length > 0
 
-  const defaultFieldClass =
-    'w-full rm-field px-3 py-2 text-sm'
+  const defaultFieldClass = 'w-full rm-field px-3 py-2 text-sm'
   const fieldClass = className || defaultFieldClass
   const useClearInset = clearable && clearFitsInput
   const inputClass = useClearInset
@@ -145,11 +152,32 @@ export function StoreField({
   const clearInsetWrapClass =
     'relative flex w-full min-h-11 items-stretch overflow-hidden rounded-md border border-[var(--rm-border-field)] lg:min-h-9 bg-[var(--rm-surface)] focus-within:border-[var(--rm-focus)]'
 
+  const pickAt = (index: number) => {
+    if (index < filtered.length) pick(filtered[index].name)
+    else void registerNew()
+  }
+  const { activeIndex, resetActive, handleKeyDown, comboboxProps } =
+    useCandidateKeys({
+      listId,
+      count: listLoading ? 0 : filtered.length + (showRegister ? 1 : 0),
+      open,
+      setOpen,
+      onPick: pickAt,
+    })
+
+  /** 欄を離れたら候補を閉じ、表記ゆれは登録済みの店名にそろえる */
+  const leaveField = () => {
+    setOpen(false)
+    resetActive()
+    if (open && exact && exact.name !== value) onChange(exact.name)
+  }
+
   const pick = (name: string) => {
     onChange(name)
     setQuery(name)
     setOpen(false)
     setFieldError(null)
+    resetActive()
   }
 
   const clearSelection = (e: ReactMouseEvent | ReactPointerEvent) => {
@@ -179,6 +207,16 @@ export function StoreField({
     }
   }
 
+  const emptyMessage = listLoading
+    ? '読み込み中...'
+    : filtered.length > 0 || showRegister
+      ? null
+      : listStores.length > 0
+        ? '一致する店がありません。'
+        : candidateStores
+          ? '記録のある店がありません。'
+          : '店がまだありません。店名を入力すると追加できます。'
+
   const clearButton = showClear ? (
     <button
       type="button"
@@ -200,7 +238,13 @@ export function StoreField({
   ) : null
 
   return (
-    <div ref={rootRef} className="relative">
+    <div
+      ref={rootRef}
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) leaveField()
+      }}
+    >
       <div className={useClearInset ? clearInsetWrapClass : 'relative'}>
         <input
           ref={inputRef}
@@ -208,19 +252,21 @@ export function StoreField({
           type="text"
           value={displayedQuery}
           onChange={(e) => {
-            setQuery(e.target.value)
+            const typed = e.target.value
+            setQuery(typed)
             setOpen(true)
-            if (!e.target.value.trim()) onChange('')
+            resetActive()
+            if (allowRegister || !typed.trim()) onChange(typed.trim() && typed)
+            else {
+              const found = findStoreByName(listStores, typed)
+              if (found) onChange(found.name)
+            }
           }}
           onFocus={() => setOpen(true)}
           // 選んだ直後は入力欄に残ったままなので、押し直しでも開く
           onClick={() => setOpen(true)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape' && open) {
-              // 候補だけを閉じ、開いているダイアログは残す
-              e.stopPropagation()
-              setOpen(false)
-            }
+            if (handleKeyDown(e)) return
             if (e.key === 'Enter' && showRegister) {
               e.preventDefault()
               void registerNew()
@@ -234,54 +280,29 @@ export function StoreField({
           autoCapitalize="off"
           spellCheck={false}
           className={inputClass}
-          aria-autocomplete="list"
-          aria-expanded={open}
+          {...comboboxProps}
         />
         {clearButton}
       </div>
       {open && !disabled && (
-        <div
-          className={`${listInFlow ? '' : 'absolute left-0 right-0 top-full z-40'} mt-1 overflow-hidden rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)]`}
-        >
-          {listLoading ? (
-            <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">読み込み中...</p>
-          ) : filtered.length === 0 && !showRegister ? (
-            <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">
-              {candidateStores
-                ? candidateStores.length === 0
-                  ? '記録のある店がありません。'
-                  : '一致する店がありません。'
-                : listStores.length === 0
-                  ? '店がまだありません。店名を入力すると追加できます。'
-                  : '一致する店がありません。'}
-            </p>
-          ) : (
-            <ul className="max-h-44 overflow-y-auto py-1">
-              {filtered.map((store) => (
-                <li key={store.id}>
-                  <button
-                    type="button"
-                    className="w-full px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-muted)]"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => pick(store.name)}
-                  >
-                    {store.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {showRegister && (
-            <button
-              type="button"
-              className="w-full border-t border-[var(--rm-border-subtle)] px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-subtle)]"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void registerNew()}
-            >
-              「{trimmedQuery}」を店に追加
-            </button>
-          )}
-        </div>
+        <CandidateList
+          id={listId}
+          label="店の候補"
+          candidates={
+            listLoading
+              ? []
+              : filtered.map((store) => ({ key: store.id, label: store.name }))
+          }
+          action={
+            showRegister
+              ? { key: 'register', label: `「${trimmedQuery}」を店に追加` }
+              : null
+          }
+          activeIndex={activeIndex}
+          onPick={pickAt}
+          message={emptyMessage}
+          inFlow={listInFlow}
+        />
       )}
       {fieldError && (
         <p className="mt-1 text-xs text-[var(--rm-danger)]">{fieldError}</p>

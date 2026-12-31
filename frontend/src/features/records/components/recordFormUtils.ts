@@ -54,7 +54,7 @@ export function validateRecordForm(form: RecordFormState): RecordFormErrors {
   const price = Number(form.price)
   const amount = Number(form.amount)
   if (!form.recorded_at) errors.recorded_at = '未入力です'
-  if (!form.store_name.trim()) errors.store_name = '店を選んでください'
+  if (!form.store_name.trim()) errors.store_name = '店を入力してください'
   if (!form.amount.trim()) errors.amount = '未入力です'
   else if (!Number.isFinite(amount) || amount <= 0)
     errors.amount = '0より大きい数で入力'

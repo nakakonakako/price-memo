@@ -78,6 +78,8 @@ type Props = {
   detailContainer?: HTMLElement | null
   selected?: boolean
   onSelect?: () => void
+  /** 日をまたいで開いたままでも合うよう、一覧の側から渡す */
+  today?: string
 }
 
 /** 比べるための入力なので、Enter を押しても記録しない */
@@ -103,6 +105,7 @@ export function FolderMemoCard({
   detailContainer,
   selected = false,
   onSelect,
+  today = todayISODate(),
 }: Props) {
   const isSplit = detailContainer !== undefined
   const isMobile = useMediaQuery('(max-width: 1023px)')
@@ -135,7 +138,9 @@ export function FolderMemoCard({
   )
   const recordStoreId = useId()
   const [note, setNote] = useState('')
-  const [recordedAt, setRecordedAt] = useState(todayISODate())
+  /** null は今日。日をまたいでも、前の日のまま残さない */
+  const [recordedAtChoice, setRecordedAtChoice] = useState<string | null>(null)
+  const recordedAt = recordedAtChoice ?? today
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
@@ -175,11 +180,26 @@ export function FolderMemoCard({
 
   const isOpen = isSplit ? selected : open || forceOpen
 
+  const clearMessages = () => {
+    setError(null)
+    setSavedMsg(null)
+  }
+  // 閉じたり別の品目に移ったりしたら、前の結果は残さない
+  const [wasOpen, setWasOpen] = useState(isOpen)
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen)
+    clearMessages()
+  }
+  // 画面の向きが変わって1列になっても、入力していた品目を開いたままにする
+  const [wasSplit, setWasSplit] = useState(isSplit)
+  if (isSplit !== wasSplit) {
+    setWasSplit(isSplit)
+    if (!isSplit) setOpen(selected)
+  }
+
   useEffect(() => {
     if (!forceOpen) return
     const frame = requestAnimationFrame(() => {
-      setError(null)
-      setSavedMsg(null)
       onForceOpenHandled?.()
     })
     return () => cancelAnimationFrame(frame)
@@ -214,13 +234,8 @@ export function FolderMemoCard({
   }
 
   const handleOpen = () => {
-    if (isSplit) {
-      onSelect?.()
-      return
-    }
-    setOpen((v) => !v)
-    setError(null)
-    setSavedMsg(null)
+    onSelect?.()
+    if (!isSplit) setOpen((v) => !v)
   }
 
   const handleOpenKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -239,10 +254,9 @@ export function FolderMemoCard({
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
-    setError(null)
-    setSavedMsg(null)
+    clearMessages()
     if (!recordStore.trim()) {
-      setError('店を選んでください')
+      setError('店を入力してください')
       return
     }
     if (price.trim() === '') {
@@ -439,7 +453,11 @@ export function FolderMemoCard({
             <DateInput
               wrapClassName="px-2.5"
               value={recordedAt}
-              onChange={(e) => setRecordedAt(e.target.value)}
+              onChange={(e) =>
+                setRecordedAtChoice(
+                  e.target.value === today ? null : e.target.value,
+                )
+              }
             />
           </label>
         </div>
@@ -478,6 +496,7 @@ export function FolderMemoCard({
   const compareForm = (
     <form
       onSubmit={(e) => void handleSave(e)}
+      onChange={clearMessages}
       className={`space-y-3 border-t border-[var(--rm-border-subtle)] px-3 py-3 ${compactListDisplay ? 'hidden' : ''}`}
       onClick={(e) => e.stopPropagation()}
     >
@@ -749,6 +768,7 @@ export function FolderMemoCard({
                 />
                 <form
                   onSubmit={(e) => void handleSave(e)}
+                  onChange={clearMessages}
                   className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:p-5"
                 >
                   <h3 className="flex min-h-8 items-center font-bold">

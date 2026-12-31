@@ -21,16 +21,34 @@ function normalize(row: PriceRecord): PriceRecord {
   }
 }
 
-export async function listRecords(folderId: string): Promise<PriceRecord[]> {
-  const { data, error } = await supabase
-    .from('price_records')
-    .select('*')
-    .eq('folder_id', folderId)
-    .order('recorded_at', { ascending: false })
-    .order('created_at', { ascending: false })
+/** 1回の応答で返る行数の上限（Supabase の max_rows）と同じにする */
+const PAGE_SIZE = 1000
 
-  if (error) throw error
-  return (data ?? []).map((row) => normalize(row as PriceRecord))
+/** 上限を超えた古い記録が黙って抜けないよう、最後のページまで読む */
+async function listAllPages(
+  folderIds: string[] | null,
+): Promise<PriceRecord[]> {
+  // 読んでいる間に記録が増えると、前のページの行がもう一度返る
+  const records = new Map<string, PriceRecord>()
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const rows = supabase.from('price_records').select('*')
+    const { data, error } = await (
+      folderIds ? rows.in('folder_id', folderIds) : rows
+    )
+      .order('recorded_at', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + PAGE_SIZE - 1)
+
+    if (error) throw error
+    const page = (data ?? []) as PriceRecord[]
+    for (const row of page) records.set(row.id, normalize(row))
+    if (page.length < PAGE_SIZE) return [...records.values()]
+  }
+}
+
+export async function listRecords(folderId: string): Promise<PriceRecord[]> {
+  return listAllPages([folderId])
 }
 
 /** Records for a set of folders (e.g. shopping memo). Empty ids → []. */
@@ -38,28 +56,11 @@ export async function listRecordsForFolders(
   folderIds: string[],
 ): Promise<PriceRecord[]> {
   const ids = [...new Set(folderIds.filter(Boolean))]
-  if (ids.length === 0) return []
-
-  const { data, error } = await supabase
-    .from('price_records')
-    .select('*')
-    .in('folder_id', ids)
-    .order('recorded_at', { ascending: false })
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return (data ?? []).map((row) => normalize(row as PriceRecord))
+  return ids.length === 0 ? [] : listAllPages(ids)
 }
 
 export async function listAllRecords(): Promise<PriceRecord[]> {
-  const { data, error } = await supabase
-    .from('price_records')
-    .select('*')
-    .order('recorded_at', { ascending: false })
-    .order('created_at', { ascending: false })
-
-  if (error) throw error
-  return (data ?? []).map((row) => normalize(row as PriceRecord))
+  return listAllPages(null)
 }
 
 export async function createRecord(
@@ -148,24 +149,4 @@ export async function deleteRecord(id: string): Promise<void> {
   if (error) throw normalizeMutationError(error)
   assertRowsAffected(data)
   bumpRecordsRevision()
-}
-
-/** Persist record display order within a folder. */
-export async function reorderRecords(
-  folderId: string,
-  ids: string[],
-): Promise<void> {
-  if (ids.length === 0) return
-  const now = new Date().toISOString()
-  const results = await Promise.all(
-    ids.map((id, sort_order) =>
-      supabase
-        .from('price_records')
-        .update({ sort_order, updated_at: now })
-        .eq('id', id)
-        .eq('folder_id', folderId),
-    ),
-  )
-  const failed = results.find((r) => r.error)
-  if (failed?.error) throw failed.error
 }
