@@ -1153,7 +1153,7 @@ export function FoldersPage({
                 // 閉じている間はアイコンの色だけで目立たせ、青地は開いている印にする
                 variant={insightOpen ? 'accent' : 'secondary'}
                 aria-expanded={insightOpen}
-                className="max-xl:px-3"
+                className="max-xl:gap-1 max-xl:px-2"
                 onClick={toggleInsight}
               >
                 <ChartLine
