@@ -30,7 +30,7 @@ const compare = (a: unknown, b: unknown): number =>
 /** 画面が使う絞り込み（eq と in）だけを扱う。知らない条件は黙って無視しない */
 const createFilter = (params: URLSearchParams) => {
   const conditions = [...params]
-    .filter(([key]) => !['select', 'order', 'limit', 'columns'].includes(key))
+    .filter(([key]) => !['select', 'order', 'limit', 'offset', 'columns'].includes(key))
     .map(([column, condition]) => {
       if (condition.startsWith('eq.')) {
         return { column, values: [condition.slice(3)] }
@@ -101,8 +101,11 @@ const respondToTable = (
   switch (method) {
     case 'GET': {
       const rows = sortRows(tables[table].filter(matches), params.get('order'))
+      const offset = Number(params.get('offset') ?? 0)
       const limit = params.get('limit')
-      return reply(limit ? rows.slice(0, Number(limit)) : rows)
+      return reply(
+        rows.slice(offset, limit ? offset + Number(limit) : undefined),
+      )
     }
     case 'POST': {
       const now = new Date().toISOString()
