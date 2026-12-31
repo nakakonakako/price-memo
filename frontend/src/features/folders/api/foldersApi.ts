@@ -3,6 +3,7 @@ import {
   normalizeMutationError,
 } from '@/lib/appError'
 import { getCurrentAuthUserId } from '@/lib/authIdentity'
+import { requireCurrentUser } from '@/lib/currentUser'
 import { supabase } from '@/lib/supabase'
 import { bumpFoldersRevision, publishFolderDeleted } from '@/lib/catalogSync'
 import { equalsSearchQuery, matchesSearchQuery } from '@/lib/kanaSearch'
@@ -24,12 +25,7 @@ export async function createFolder(
   name: string,
   reading: string | null = null,
 ): Promise<PriceFolder> {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-  if (userError) throw userError
-  if (!user) throw new Error('ログインが必要です')
+  const user = await requireCurrentUser()
 
   const trimmed = name.trim()
   if (!trimmed) throw new Error('品目名を入力してください')

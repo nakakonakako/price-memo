@@ -3,6 +3,7 @@ import {
   normalizeCreateRecordError,
   normalizeMutationError,
 } from '@/lib/appError'
+import { requireCurrentUser } from '@/lib/currentUser'
 import { supabase } from '@/lib/supabase'
 import { bumpRecordsRevision } from '@/lib/catalogSync'
 import { ensureStore } from '@/features/stores/api/storesCache'
@@ -66,12 +67,7 @@ export async function listAllRecords(): Promise<PriceRecord[]> {
 export async function createRecord(
   input: PriceRecordInput,
 ): Promise<PriceRecord> {
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser()
-  if (userError) throw userError
-  if (!user) throw new Error('ログインが必要です')
+  const user = await requireCurrentUser()
 
   const store = await ensureStore(input.store_name)
   if (!(input.price >= 0)) throw new Error('値段は0以上の数で入力してください')

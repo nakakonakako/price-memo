@@ -32,7 +32,10 @@ const TABS: TabDefinition[] = [
   { id: 'trends', label: '値段推移', description: 'グラフ', Icon: ChartLine },
 ]
 
+const DEMO_NOTICE = 'デモ：入力した内容は保存されません'
+
 type AccountActions = {
+  isDemo: boolean
   userLabel: string
   onLogout: () => void
   onOpenDataHandling: () => void
@@ -61,6 +64,7 @@ const Brand = () => (
 
 /** スマホ用のアカウントメニュー。下部のタブバーは画面の切り替えだけに使う */
 function AccountMenu({
+  isDemo,
   userLabel,
   onLogout,
   onOpenDataHandling,
@@ -109,9 +113,11 @@ function AccountMenu({
       </button>
       {isOpen && (
         <div className="rm-pop absolute right-0 top-11 z-50 w-64 rounded-[var(--rm-radius-panel)] border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] p-2 shadow-[var(--rm-shadow-popover)]">
-          <p className="truncate px-2 py-2 text-sm text-[var(--rm-text-secondary)]">
-            {userLabel}
-          </p>
+          {!isDemo && (
+            <p className="truncate px-2 py-2 text-sm text-[var(--rm-text-secondary)]">
+              {userLabel}
+            </p>
+          )}
           <button
             type="button"
             onClick={choose(onOpenDataHandling)}
@@ -134,7 +140,7 @@ function AccountMenu({
             className={`${itemClass} text-[var(--rm-danger)] hover:bg-[var(--rm-danger-subtle)]`}
           >
             <LogOut aria-hidden="true" className="h-4 w-4" />
-            ログアウト
+            {isDemo ? 'デモを終了' : 'ログアウト'}
           </button>
         </div>
       )}
@@ -149,7 +155,7 @@ export function MainLayout({
   hiddenTabs = [],
   ...account
 }: Props) {
-  const { userLabel, onLogout, onOpenDataHandling, onOpenDeletion } = account
+  const { isDemo, userLabel, onLogout, onOpenDataHandling, onOpenDeletion } = account
   const visibleTabs = TABS.filter((tab) => !hiddenTabs.includes(tab.id))
   const activeIndex = visibleTabs.findIndex((tab) => tab.id === activeTab)
   const accountItemClass = `mt-1 flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-bold text-[var(--rm-text-secondary)] ${focusRing}`
@@ -204,12 +210,18 @@ export function MainLayout({
           })}
         </nav>
         <div className="border-t border-[var(--rm-border-subtle)] px-3 py-3">
-          <p
-            className="truncate px-3 py-1 text-xs text-[var(--rm-text-muted)]"
-            title={userLabel}
-          >
-            {userLabel}
-          </p>
+          {isDemo ? (
+            <p className="rounded-md bg-[var(--rm-primary-subtle)] px-3 py-2 text-sm leading-6 text-[var(--rm-text-primary)] [word-break:auto-phrase]">
+              {DEMO_NOTICE}
+            </p>
+          ) : (
+            <p
+              className="truncate px-3 py-1 text-xs text-[var(--rm-text-muted)]"
+              title={userLabel}
+            >
+              {userLabel}
+            </p>
+          )}
           <button
             type="button"
             onClick={onOpenDataHandling}
@@ -232,7 +244,7 @@ export function MainLayout({
             className={`${accountItemClass} hover:bg-[var(--rm-danger-subtle)] hover:text-[var(--rm-danger)]`}
           >
             <LogOut aria-hidden="true" className="h-5 w-5" />
-            ログアウト
+            {isDemo ? 'デモを終了' : 'ログアウト'}
           </button>
         </div>
       </aside>
@@ -244,6 +256,12 @@ export function MainLayout({
         </h1>
         <AccountMenu {...account} />
       </header>
+
+      {isDemo && (
+        <p className="bg-[var(--rm-primary-subtle)] px-4 py-0.5 text-center text-xs text-[var(--rm-text-primary)] lg:hidden">
+          {DEMO_NOTICE}
+        </p>
+      )}
 
       {/* PCの右の余白は、常に空けてあるスクロールバーの場所と合わせて左と同じになる */}
       <main className="rm-scrollbar-stable min-w-0 flex-1 px-2 pt-2 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 lg:h-dvh lg:overflow-y-auto lg:py-6 lg:pl-8 lg:pr-5">

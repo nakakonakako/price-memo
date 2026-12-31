@@ -61,9 +61,11 @@ function TabFallback() {
 
 function AuthenticatedApp({
   session,
+  isDemo,
   logout,
 }: {
   session: Session
+  isDemo: boolean
   logout: () => Promise<void>
 }) {
   const [tab, setTab] = useState<TabId>('memo')
@@ -131,6 +133,7 @@ function AuthenticatedApp({
 
   useEffect(
     () => {
+      if (isDemo) return
       const unsubscribe = subscribePriceMemoRealtime(session.user.id, (table) => {
         requestExternalSync([table])
       })
@@ -139,7 +142,7 @@ function AuthenticatedApp({
         clearPendingExternalSync()
       }
     },
-    [session.user.id],
+    [isDemo, session.user.id],
   )
 
   return (
@@ -147,6 +150,7 @@ function AuthenticatedApp({
       activeTab={activeTab}
       onTabChange={changeTab}
       userLabel={session.user.email ?? 'ユーザー'}
+      isDemo={isDemo}
       onLogout={() => void logout()}
       onOpenDataHandling={() => setAccountDialog('dataHandling')}
       onOpenDeletion={() => setAccountDialog('deletion')}
@@ -191,7 +195,7 @@ function AuthenticatedApp({
 }
 
 export default function App() {
-  const { session, isLoading, logout } = useAuth()
+  const { session, isLoading, isDemo, logout } = useAuth()
 
   if (isLoading) {
     return (
@@ -209,6 +213,7 @@ export default function App() {
     <AuthenticatedApp
       key={session.user.id}
       session={session}
+      isDemo={isDemo}
       logout={logout}
     />
   )
