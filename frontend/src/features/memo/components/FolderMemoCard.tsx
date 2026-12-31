@@ -11,7 +11,13 @@ import {
   type MouseEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChartLine, ChevronRight, GripVertical, X } from 'lucide-react'
+import {
+  ChartLine,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  X,
+} from 'lucide-react'
 import { DraggableCatalogItem } from '@/components/catalog/DraggableCatalogItem'
 import { useTrashDragOptional } from '@/components/trash/TrashDragContext'
 import { useMobileReorderOptional } from './MemoMobileReorderContext'
@@ -463,10 +469,12 @@ export function FolderMemoCard({
           variant="secondary"
           data-no-trash-drag
           disabled={trialValue == null}
+          aria-expanded={false}
           onClick={openRecordSection}
           className="w-full"
         >
-          この価格を記録
+          店を選んで記録
+          <ChevronDown aria-hidden="true" className="h-4 w-4" />
         </Button>
       ) : (
         <div className="space-y-3 rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] p-3">
