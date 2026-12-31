@@ -377,11 +377,7 @@ export function FolderTrendPanel({
               )}
             </h3>
             {layout === 'memo' ? (
-              // 記録が横に並ぶ幅では、選んだ記録は一覧の枠で示す
-              <p
-                className="min-w-0 truncate text-sm 2xl:hidden"
-                aria-live="polite"
-              >
+              <p className="min-w-0 truncate text-sm" aria-live="polite">
                 {selectedPoint && (
                   <>
                     <span className="rm-amount text-[var(--rm-text-muted)]">
