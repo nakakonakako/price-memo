@@ -9,6 +9,7 @@ import {
   within,
 } from '@testing-library/react'
 import { useState } from 'react'
+import { formatShortRecordedAt } from '@/features/records/utils/unitPrice'
 import type { PriceRecord } from '@/features/records/types'
 import {
   FolderMemoCard,
@@ -134,6 +135,10 @@ describe('FolderMemoCard BL-10 record flow', () => {
     { viewport: 'desktop', isMobile: false },
     { viewport: 'mobile', isMobile: true },
   ])('stats metadata row ($viewport)', ({ isMobile }) => {
+    const shownDate = isMobile
+      ? formatShortRecordedAt('2026-01-15')
+      : '2026-01-15'
+
     beforeEach(() => {
       useMediaQuery.mockImplementation((query: string) =>
         query === '(max-width: 1023px)' ? isMobile : false,
@@ -150,13 +155,11 @@ describe('FolderMemoCard BL-10 record flow', () => {
         />,
       )
 
-      expect(screen.getByText('2026-01-15')).toBeTruthy()
+      expect(screen.getByText(shownDate)).toBeTruthy()
     })
 
-    it('aligns collapsed metadata row with mobile stats grid when mobile', () => {
-      if (!isMobile) {
-        return
-      }
+    it('shows the filtered store next to the name once collapsed', () => {
+      if (!isMobile) return
 
       render(
         <FolderMemoCard
@@ -167,18 +170,15 @@ describe('FolderMemoCard BL-10 record flow', () => {
         />,
       )
 
-      const latestLabel = screen.getByText('直近')
-      const statsGrid = latestLabel.closest('div')?.parentElement
-      expect(statsGrid?.className).toContain('w-full')
-      expect(statsGrid?.className).toContain('grid-cols-3')
-      expect(statsGrid?.className).not.toContain('inline-grid')
+      fireEvent.click(screen.getByText('牛乳'))
+      fireEvent.change(screen.getByLabelText('compare-store'), {
+        target: { value: '店A' },
+      })
+      fireEvent.click(screen.getByText('牛乳'))
 
-      const dateEl = screen.getByText('2026-01-15')
-      const metadataRow = dateEl.parentElement
-      expect(metadataRow?.className).toContain('w-full')
-      expect(metadataRow?.className).toContain('grid-cols-3')
-      expect(metadataRow?.className).not.toContain('inline-grid')
-      expect(dateEl.className).toContain('text-center')
+      expect(screen.getByText('牛乳').nextElementSibling?.textContent).toBe(
+        '店A',
+      )
     })
 
     it('hides compare store and latest date when expanded without trial price', () => {
@@ -196,7 +196,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
         target: { value: '店A' },
       })
 
-      expect(screen.queryByText('2026-01-15')).toBeNull()
+      expect(screen.queryByText(shownDate)).toBeNull()
       expect(screen.queryByText('店A', { selector: 'p' })).toBeNull()
     })
 
@@ -222,7 +222,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
       })
 
       expect(screen.getByText('平均比')).toBeTruthy()
-      expect(screen.queryByText('2026-01-15')).toBeNull()
+      expect(screen.queryByText(shownDate)).toBeNull()
       expect(screen.queryByText('店A', { selector: 'p' })).toBeNull()
     })
   })

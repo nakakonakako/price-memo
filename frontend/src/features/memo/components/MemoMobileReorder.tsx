@@ -22,9 +22,9 @@ import {
   type ReorderSlot,
 } from '@/lib/reorderShift'
 import {
+  edgeScrollSpeed,
   isInteractiveReorderTarget,
   shouldCancelLongPress,
-  MEMO_REORDER_COMPACT_ROW_FALLBACK_PX,
   MEMO_REORDER_LONG_PRESS_MS,
 } from './memoMobileReorderGesture'
 
@@ -77,14 +77,17 @@ export function MemoMobileReorderProvider({
     top: number
     left: number
     width: number
-    title: string
+    height: number
   } | null>(null)
+  /** 指に付いて動く、つまんだ行の写し */
+  const liftContentRef = useRef<Node | null>(null)
   const insertBeforeIdRef = useRef<string | null | undefined>(undefined)
   const suppressClickUntilRef = useRef(0)
-  /** 低い表示にしたあと、つまんだ行が指の下に残るよう一覧を下げる量 */
-  const [listOffset, setListOffset] = useState(0)
-  /** それでも残った、指とつまんだ行の中心のずれ */
+  /** 開いていた行を畳んでもページの長さを変えず、ほかの行を動かさないための余白 */
+  const [trailingSpace, setTrailingSpace] = useState(0)
+  /** 指と、つまんだ行の中心のずれ */
   const fingerBiasRef = useRef(0)
+  const edgeScrollFrameRef = useRef<number | null>(null)
 
   const setInsertTarget = useCallback(
     (next: string | null | undefined, draggedId = '') => {
@@ -99,25 +102,11 @@ export function MemoMobileReorderProvider({
     else itemElsRef.current.delete(id)
   }, [])
 
-  const measureCompactRowHeight = useCallback((activeRowId: string): number => {
-    const ids = idsRef.current
-    for (const id of ids) {
-      if (id === activeRowId) continue
-      const el = itemElsRef.current.get(id)
-      if (!el) continue
-      const h = el.getBoundingClientRect().height
-      if (h > 0) return h
-    }
-    return MEMO_REORDER_COMPACT_ROW_FALLBACK_PX
-  }, [])
-
   const resolveInsertBefore = useCallback(
     (y: number, draggedId: string): string | null => {
       const slots = slotsRef.current
       const start = slots.find((slot) => slot.id === draggedId)?.top
-      const now = itemElsRef.current
-        .get(draggedId)
-        ?.getBoundingClientRect().top
+      const now = itemElsRef.current.get(draggedId)?.getBoundingClientRect().top
       const scrolled = start == null || now == null ? 0 : now - start
       return insertBeforeAt(
         slots,
@@ -137,7 +126,7 @@ export function MemoMobileReorderProvider({
       setActiveId(null)
       setGesturePhase('idle')
       setActivePlaceholderHeight(null)
-      setListOffset(0)
+      setTrailingSpace(0)
       setInsertTarget(undefined)
       setLiftPreview(null)
       suppressClickUntilRef.current = Date.now() + 400
@@ -152,7 +141,7 @@ export function MemoMobileReorderProvider({
     setActiveId(null)
     setGesturePhase('idle')
     setActivePlaceholderHeight(null)
-    setListOffset(0)
+    setTrailingSpace(0)
     setInsertTarget(undefined)
     setLiftPreview(null)
     suppressClickUntilRef.current = Date.now() + 400
@@ -234,73 +223,79 @@ export function MemoMobileReorderProvider({
     return Date.now() < suppressClickUntilRef.current
   }, [])
 
-  const syncLiftPreview = useCallback((cardEl: HTMLElement, clientY: number) => {
-    const rect = cardEl.getBoundingClientRect()
-    const s = touchSessionRef.current
-    const titleEl = cardEl.querySelector('[data-memo-compact-title]')
-    const title =
-      titleEl instanceof HTMLElement ? titleEl.textContent?.trim() ?? '' : ''
-    setLiftPreview({
-      left: rect.left,
-      top: clientY - s.offsetY,
-      width: s.width || rect.width,
-      title,
-    })
-  }, [])
-
-  const applyCompactDragLayout = useCallback(
-    (
-      folderId: string,
-      clientY: number,
-      options?: { updateInsertTarget?: boolean },
-    ) => {
-      const compactHeight = measureCompactRowHeight(folderId)
-      flushSync(() => {
-        setActivePlaceholderHeight(compactHeight)
+  const syncLiftPreview = useCallback(
+    (cardEl: HTMLElement, clientY: number) => {
+      const s = touchSessionRef.current
+      setLiftPreview({
+        left: cardEl.getBoundingClientRect().left,
+        top: clientY - s.offsetY,
+        width: s.width,
+        height: s.height,
       })
-
-      // 行が低くなると、つまんだ行が指から離れる。まずスクロールで戻し、
-      // 足りないぶんは一覧ごと下げて、上下どちらへも同じ感覚で動かせるようにする
-      const fingerGap = () => {
-        const rect = itemElsRef.current.get(folderId)?.getBoundingClientRect()
-        return rect ? clientY - (rect.top + rect.height / 2) : 0
-      }
-      const gap = fingerGap()
-      if (Math.abs(gap) >= 1) window.scrollBy({ top: -gap, left: 0 })
-      const rest = fingerGap()
-      if (rest >= 1) flushSync(() => setListOffset(rest))
-      fingerBiasRef.current = fingerGap()
-
-      // 全部の行が低い表示になり、スクロールも合わせたあとの位置を基準にする
-      slotsRef.current = measureSlots(idsRef.current, itemElsRef.current)
-
-      if (options?.updateInsertTarget !== false) {
-        setInsertTarget(resolveInsertBefore(clientY, folderId), folderId)
-      }
     },
-    [measureCompactRowHeight, resolveInsertBefore, setInsertTarget],
+    [],
   )
 
+  const attachLiftContent = useCallback((el: HTMLElement | null) => {
+    if (el && liftContentRef.current) el.replaceChildren(liftContentRef.current)
+  }, [])
+
+  // ほかの行の大きさは変えない。並びがそのまま残り、つまんだ行も指の下から動かない
   const activateDragFromLongPress = useCallback(
     (folderId: string, cardEl: HTMLElement, clientY: number) => {
       const rect = cardEl.getBoundingClientRect()
+      const summary = cardEl.querySelector<HTMLElement>(
+        '[data-memo-card-summary]',
+      )
+      const isExpanded = cardEl.querySelector('form') != null
+      // 開いている行は、見出しと単価だけに畳んで動かす
+      const height =
+        isExpanded && summary
+          ? summary.getBoundingClientRect().height
+          : rect.height
+      const content = summary?.cloneNode(true) as HTMLElement | undefined
+      content?.querySelectorAll('button').forEach((button) => button.remove())
+      content
+        ?.querySelector('[data-memo-compact-title]')
+        ?.removeAttribute('data-memo-compact-title')
+      liftContentRef.current = content ?? null
+
       const s = touchSessionRef.current
       s.dragActive = true
-      // つまんだ行は低い表示（40px）になる。その真ん中を指に合わせる
-      s.offsetY = 20
+      s.offsetY = Math.min(Math.max(clientY - rect.top, 0), height)
       s.lastClientY = clientY
-      s.height = rect.height
+      s.height = height
       s.width = rect.width
+      fingerBiasRef.current = s.offsetY - height / 2
       flushSync(() => {
         setGesturePhase('dragging')
         setDragging(true)
         setActiveId(folderId)
-        setActivePlaceholderHeight(null)
+        setActivePlaceholderHeight(height)
+        setTrailingSpace(rect.height - height)
       })
-      applyCompactDragLayout(folderId, clientY, { updateInsertTarget: false })
+      slotsRef.current = measureSlots(idsRef.current, itemElsRef.current)
       syncLiftPreview(cardEl, clientY)
     },
-    [applyCompactDragLayout, syncLiftPreview],
+    [syncLiftPreview],
+  )
+
+  /** 画面の端まで動かしたら、その先の行が見えるようにスクロールし続ける */
+  const runEdgeScroll = useCallback(
+    function step() {
+      edgeScrollFrameRef.current = null
+      const s = touchSessionRef.current
+      if (!s.dragActive) return
+      const speed = edgeScrollSpeed(s.lastClientY, s.startY, window.innerHeight)
+      if (speed === 0) return
+      window.scrollBy(0, speed)
+      setInsertTarget(
+        resolveInsertBefore(s.lastClientY, s.folderId),
+        s.folderId,
+      )
+      edgeScrollFrameRef.current = requestAnimationFrame(step)
+    },
+    [resolveInsertBefore, setInsertTarget],
   )
 
   const moveActiveDrag = useCallback(
@@ -310,8 +305,9 @@ export function MemoMobileReorderProvider({
       s.lastClientY = clientY
       setInsertTarget(resolveInsertBefore(clientY, s.folderId), s.folderId)
       syncLiftPreview(s.cardEl, clientY)
+      if (edgeScrollFrameRef.current == null) runEdgeScroll()
     },
-    [resolveInsertBefore, setInsertTarget, syncLiftPreview],
+    [resolveInsertBefore, runEdgeScroll, setInsertTarget, syncLiftPreview],
   )
 
   const endActiveDrag = useCallback(async () => {
@@ -350,7 +346,9 @@ export function MemoMobileReorderProvider({
       const s = touchSessionRef.current
       if (s.touchId < 0) return
 
-      const touch = Array.from(e.touches).find((t) => t.identifier === s.touchId)
+      const touch = Array.from(e.touches).find(
+        (t) => t.identifier === s.touchId,
+      )
       if (!touch) {
         const stillTracked = Array.from(e.touches).some(
           (t) => t.identifier === s.touchId,
@@ -636,7 +634,6 @@ export function MemoMobileReorderProvider({
       shiftOf,
       activeId,
       dragging,
-      compactListDisplay: dragging,
       gesturePhase,
       activePlaceholderHeight,
       requestStepMove,
@@ -666,26 +663,28 @@ export function MemoMobileReorderProvider({
         {liftPreview
           ? createPortal(
               <div
-                className="select-none shadow-[var(--rm-shadow-popover)] ring-2 ring-[var(--rm-primary-border)] overflow-hidden rounded-lg"
+                ref={attachLiftContent}
+                className="rm-card select-none overflow-hidden shadow-[var(--rm-shadow-popover)] ring-2 ring-[var(--rm-primary-border)]"
                 style={{
                   position: 'fixed',
                   left: liftPreview.left,
                   top: liftPreview.top,
                   width: liftPreview.width,
+                  height: liftPreview.height,
                   zIndex: 70,
                   pointerEvents: 'none',
                   margin: 0,
                 }}
                 aria-hidden
-              >
-                <div className="h-10 bg-[var(--rm-surface-muted)] px-3 py-2.5 text-sm font-bold text-[var(--rm-text-primary)]">
-                  {liftPreview.title}
-                </div>
-              </div>,
+              />,
               document.body,
             )
           : null}
-        <div style={listOffset === 0 ? undefined : { marginTop: listOffset }}>
+        <div
+          style={
+            trailingSpace > 0 ? { paddingBottom: trailingSpace } : undefined
+          }
+        >
           {children}
         </div>
       </CardGestureContext.Provider>

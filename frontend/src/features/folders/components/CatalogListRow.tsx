@@ -42,7 +42,7 @@ export function CatalogListRow({
       onClick={open}
       onKeyDown={openByKey}
       // 選択中の色は一覧の側（SelectableList）で滑らせる
-      className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rm-focus)] lg:min-h-11 ${
+      className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rm-focus)] ${
         selected
           ? 'text-[var(--rm-primary)]'
           : 'max-lg:bg-[var(--rm-surface-subtle)] lg:hover:bg-[var(--rm-surface-muted)]'

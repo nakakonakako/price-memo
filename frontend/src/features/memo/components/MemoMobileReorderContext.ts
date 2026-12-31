@@ -11,10 +11,8 @@ export type MobileReorderContextValue = {
   shiftOf: (id: string) => number
   activeId: string | null
   dragging: boolean
-  /** All list rows use compact chrome while any row is dragged */
-  compactListDisplay: boolean
   gesturePhase: MemoReorderGesturePhase
-  /** Compact list-row height (px) for the lifted item placeholder */
+  /** つまんだ行の場所を空けておく高さ（px） */
   activePlaceholderHeight: number | null
   requestStepMove: (
     folderId: string,

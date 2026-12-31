@@ -359,7 +359,7 @@ export function FolderTrendPanel({
       className={
         layout === 'memo'
           ? 'h-full'
-          : `flex flex-col gap-4 ${layout === 'folder' ? 'split:contents' : ''}`
+          : `flex flex-col gap-2 lg:gap-4 ${layout === 'folder' ? 'split:contents' : ''}`
       }
     >
       <div className={CHART_FRAME_CLASS[layout]}>

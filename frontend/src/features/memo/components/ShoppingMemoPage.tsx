@@ -823,7 +823,7 @@ export function ShoppingMemoPage({
   const addButton = (
     <Button
       onClick={() => setAddOpen((v) => !v)}
-      className="select-none [-webkit-touch-callout:none]"
+      className="select-none [-webkit-touch-callout:none] max-sm:min-h-10 max-sm:px-4"
       aria-expanded={addOpen}
     >
       <ListPlus aria-hidden="true" className="h-4 w-4" />
@@ -841,7 +841,12 @@ export function ShoppingMemoPage({
       }
     >
       <section
-        className={`rm-card flex min-h-0 flex-col gap-3 rounded-[var(--rm-radius-panel)] p-3 sm:p-4 ${showDetail ? '' : 'lg:min-h-[calc(100dvh-3rem)]'}`}
+        className={
+          // スマホでは品目ごとの枠だけにし、外側の枠は付けない
+          isMobile
+            ? 'flex flex-col gap-2'
+            : `rm-card flex min-h-0 flex-col gap-3 rounded-[var(--rm-radius-panel)] p-4 ${showDetail ? '' : 'min-h-[calc(100dvh-3rem)]'}`
+        }
       >
         <MemoMobileReorderLiveRegion message={reorderAnnouncement} />
         <ScrollToTopButton />

@@ -9,7 +9,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Folder, ChevronRight, GripVertical, X } from 'lucide-react'
+import { ChevronRight, Folder, GripVertical, ListX, X } from 'lucide-react'
 import { DraggableCatalogItem } from '@/components/catalog/DraggableCatalogItem'
 import { useTrashDragOptional } from '@/components/trash/TrashDragContext'
 import { MemoTrend, PastPrices } from './MemoDetail'
@@ -33,6 +33,7 @@ import {
   todayISODate,
   unitLabel,
   unitsByUse,
+  formatShortRecordedAt,
 } from '@/features/records/utils/unitPrice'
 import { toUserMessage } from '@/lib/userError'
 import {
@@ -119,8 +120,6 @@ export function FolderMemoCard({
     mobileReorder?.shiftOf(folderId) || trashDrag?.shiftOf(folderId) || 0
   const isReorderLifted =
     mobileReorderEnabled && mobileReorder?.activeId === folderId
-  const compactListDisplay =
-    mobileReorderEnabled && (mobileReorder?.compactListDisplay ?? false)
   const displayName = folderName
 
   useEffect(() => {
@@ -213,11 +212,7 @@ export function FolderMemoCard({
   const trialValue =
     priceN != null ? trialDisplayValue(priceN, amountN, unit, trialBasis) : null
   const showStatDiffs =
-    isOpen &&
-    !compactListDisplay &&
-    compareOk &&
-    activeStats != null &&
-    trialValue != null
+    isOpen && compareOk && activeStats != null && trialValue != null
 
   const fieldClass = 'rm-field w-full px-2.5 py-2 text-sm'
   // PCの比較欄は、店頭の値段を打ち込むところを少し大きく見せる
@@ -358,7 +353,7 @@ export function FolderMemoCard({
 
   const trialInputs = (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-3 sm:gap-x-3">
-      <label className="min-w-0 space-y-1">
+      <label className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
         <span className="text-sm text-[var(--rm-text-secondary)]">値段</span>
         <div className="relative">
           <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-[var(--rm-text-muted)]">
@@ -386,7 +381,7 @@ export function FolderMemoCard({
         customInputClassName={fieldClass}
       >
         {({ select, customInput }) => (
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
             <span className="text-sm text-[var(--rm-text-secondary)]">
               内容量
             </span>
@@ -428,10 +423,14 @@ export function FolderMemoCard({
   const recordFields = (
     <>
       {/* 上は比べるだけの入力、線から下は記録するための入力 */}
-      <div className="space-y-3 border-t border-[var(--rm-border-subtle)] pt-4">
-        <h3 className="text-base font-bold">この値段を記録</h3>
+      <div
+        className={`border-t border-[var(--rm-border-subtle)] ${isSplit ? 'space-y-3 pt-4' : 'space-y-2 pt-2'}`}
+      >
+        <h3 className={isSplit ? 'text-base font-bold' : 'sr-only'}>
+          この値段を記録
+        </h3>
         <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-3">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
             <label
               htmlFor={recordStoreId}
               className="block text-sm text-[var(--rm-text-secondary)]"
@@ -446,7 +445,7 @@ export function FolderMemoCard({
               className={fieldClass}
             />
           </div>
-          <label className="min-w-0 space-y-1">
+          <label className="min-w-0 max-lg:space-y-0.5 lg:space-y-1">
             <span className="block text-sm text-[var(--rm-text-secondary)]">
               日付
             </span>
@@ -462,7 +461,7 @@ export function FolderMemoCard({
           </label>
         </div>
         <div className="flex items-end gap-2 sm:gap-3">
-          <label className="min-w-0 flex-1 space-y-1">
+          <label className="min-w-0 flex-1 max-lg:space-y-0.5 lg:space-y-1">
             <span className="block text-sm text-[var(--rm-text-secondary)]">
               補足（任意）
             </span>
@@ -476,7 +475,7 @@ export function FolderMemoCard({
           <Button
             type="submit"
             disabled={saving || trialValue == null}
-            className="shrink-0"
+            className="shrink-0 max-sm:min-h-10"
           >
             {saving ? '保存中...' : '記録する'}
           </Button>
@@ -497,25 +496,35 @@ export function FolderMemoCard({
     <form
       onSubmit={(e) => void handleSave(e)}
       onChange={clearMessages}
-      className={`space-y-3 border-t border-[var(--rm-border-subtle)] px-3 py-3 ${compactListDisplay ? 'hidden' : ''}`}
+      className="space-y-2 border-t border-[var(--rm-border-subtle)] px-2.5 pt-2.5 pb-3"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex justify-end gap-2">
-        {historyButton}
+      <div className="flex items-center gap-1.5">
+        <div role="group" aria-label="店で絞り込む" className="min-w-0 flex-1">
+          {compareStoreField}
+        </div>
+        {onOpenFolder && (
+          <Button
+            variant="secondary"
+            aria-label="フォルダで見る"
+            title="フォルダで見る"
+            onClick={onOpenFolder}
+            className="min-h-11 w-11 shrink-0 max-lg:px-0"
+          >
+            <Folder aria-hidden="true" className="h-5 w-5" />
+          </Button>
+        )}
         {onRemoveFromMemo && (
           <Button
             variant="danger"
-            onClick={onRemoveFromMemo}
-            className="border border-[var(--rm-danger-border)] text-sm"
+            aria-label="メモから外す"
             title="メモから外す（記録は残ります）"
+            onClick={onRemoveFromMemo}
+            className="w-11 shrink-0 border border-[var(--rm-danger-border)] min-h-11 max-lg:px-0"
           >
-            <X aria-hidden="true" className="h-4 w-4" />
-            外す
+            <ListX aria-hidden="true" className="h-5 w-5" />
           </Button>
         )}
-      </div>
-      <div role="group" aria-label="店で絞り込む">
-        {compareStoreField}
       </div>
       {trialInputs}
 
@@ -581,22 +590,27 @@ export function FolderMemoCard({
                 payload={{ kind: 'memo-folder', id: folderId }}
                 onClick={isMobile ? undefined : handleOpen}
                 onDelete={() => onRemoveFromMemo?.()}
-                className={`overflow-hidden rounded-lg transition-colors ${
+                className={`overflow-hidden transition-colors ${isMobile ? 'rm-card' : 'rounded-lg'} ${
                   isMobile
-                    ? 'bg-[var(--rm-surface-subtle)]'
+                    ? ''
                     : isSplit && selected
                       ? // 選択中の色は一覧の側で滑らせる。ドラッグ中だけ行に付ける
                         isReordering
                         ? 'bg-[var(--rm-primary-subtle)]'
                         : 'cursor-pointer'
                       : 'cursor-pointer hover:bg-[var(--rm-surface-muted)]'
-                } ${compactListDisplay ? 'select-none' : ''}`}
+                }`}
               >
                 <div
-                  className={isSplit ? 'py-1 pr-1 pl-3' : 'px-2 py-2.5 lg:px-3'}
+                  data-memo-card-summary
+                  className={
+                    isSplit
+                      ? 'py-1 pr-1 pl-3'
+                      : 'px-2 pt-1.5 pb-2 lg:px-3 lg:py-2.5'
+                  }
                 >
                   {isMobile ? (
-                    <div className="space-y-2">
+                    <div className="space-y-0.5">
                       <div className="relative flex min-w-0 items-center gap-1">
                         <GripVertical
                           aria-hidden="true"
@@ -613,15 +627,26 @@ export function FolderMemoCard({
                         >
                           <p
                             data-memo-compact-title
-                            className="min-w-0 flex-1 truncate text-left text-base font-bold text-[var(--rm-text-primary)]"
+                            className="min-w-0 truncate text-left text-base font-bold text-[var(--rm-text-primary)]"
                           >
                             {displayName}
                           </p>
+                          {/* 閉じると絞り込みの欄が見えないので、何の単価かを名前の隣に残す */}
+                          {!isOpen && compareStore.trim() && (
+                            <p className="min-w-0 max-w-[45%] shrink-0 truncate rounded-sm bg-[var(--rm-primary-subtle)] px-1.5 text-xs font-bold text-[var(--rm-primary)]">
+                              {compareStore.trim()}
+                            </p>
+                          )}
+                          {activeStats && (
+                            <span className="ml-auto shrink-0 text-xs text-[var(--rm-text-muted)]">
+                              {activeStats.valueLabel}
+                            </span>
+                          )}
                           <ChevronRight
                             aria-hidden="true"
                             className={`h-5 w-5 shrink-0 text-[var(--rm-text-muted)] transition-transform ${
-                              isOpen && !compactListDisplay ? 'rotate-90' : ''
-                            }`}
+                              isOpen ? 'rotate-90' : ''
+                            } ${activeStats ? '' : 'ml-auto'}`}
                           />
                         </div>
                         {mobileReorderEnabled && (
@@ -637,41 +662,24 @@ export function FolderMemoCard({
                       {activeStats ? (
                         <div
                           data-memo-card-toggle
-                          className={`cursor-pointer text-center ${compactListDisplay ? 'hidden' : ''}`}
+                          className="@container cursor-pointer pl-6"
                           onClick={handleOpen}
                         >
                           <MemoStatsGrid
                             activeStats={activeStats}
                             showStatDiffs={showStatDiffs}
                             trialValue={trialValue}
+                            latestDate={isOpen ? null : activeStats.latestDate}
                           />
-                          {!isOpen &&
-                            (compareStore.trim() || activeStats.latestDate) && (
-                              <div
-                                className={`mt-0.5 text-xs text-[var(--rm-text-muted)] ${MOBILE_MEMO_STATS_GRID_CLASS}`}
-                              >
-                                <p className="col-span-2 truncate pl-6 text-left">
-                                  {activeStats.valueLabel}
-                                  {compareStore.trim() && (
-                                    <span className="ml-2">
-                                      {compareStore.trim()}
-                                    </span>
-                                  )}
-                                </p>
-                                <p className="text-center">
-                                  {activeStats.latestDate}
-                                </p>
-                              </div>
-                            )}
                         </div>
                       ) : (
-                        <p
-                          className={`pl-6 text-sm text-[var(--rm-text-muted)] ${compactListDisplay ? 'hidden' : ''}`}
-                        >
+                        <p className="pl-6 text-sm text-[var(--rm-text-muted)]">
                           {noStatsMessage}
                         </p>
                       )}
-                      {isOpen && !compactListDisplay && unitToggle}
+                      {isOpen && unitToggle && (
+                        <div className="pt-1 pl-6">{unitToggle}</div>
+                      )}
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
@@ -797,59 +805,54 @@ export function FolderMemoCard({
   )
 }
 
-const MOBILE_MEMO_STATS_GRID_CLASS =
-  'grid min-w-0 w-full max-w-full grid-cols-3 gap-x-1 gap-y-0.5'
+/** スマホでは幅いっぱいに散らさず、3つを左から詰めて並べる */
+const MOBILE_MEMO_STATS_CLASS =
+  'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 @xs:gap-x-4'
 
 function MemoStatsGrid({
   activeStats,
   showStatDiffs,
   trialValue,
+  latestDate = null,
   desktop = false,
 }: {
   activeStats: FolderStats
   showStatDiffs: boolean
   trialValue: number | null
+  latestDate?: string | null
   desktop?: boolean
 }) {
-  const gridClass = desktop
-    ? 'grid w-36 shrink-0 grid-cols-2 gap-x-2 text-right xl:w-60 xl:grid-cols-3'
-    : MOBILE_MEMO_STATS_GRID_CLASS
+  const diffFrom = (value: number) =>
+    showStatDiffs && trialValue != null ? diffVs(trialValue, value) : undefined
   return (
-    <div className={desktop ? 'shrink-0' : 'min-w-0 text-center'}>
-      <div className={gridClass}>
-        <StatCell
-          label="平均"
-          value={activeStats.avg}
-          desktop={desktop}
-          trialDiff={
-            showStatDiffs && trialValue != null
-              ? diffVs(trialValue, activeStats.avg)
-              : undefined
-          }
-        />
-        <StatCell
-          label="最安"
-          value={activeStats.min}
-          highlightMin={!showStatDiffs}
-          desktop={desktop}
-          trialDiff={
-            showStatDiffs && trialValue != null
-              ? diffVs(trialValue, activeStats.min)
-              : undefined
-          }
-        />
-        <StatCell
-          label="直近"
-          value={activeStats.latest}
-          desktop={desktop}
-          className={desktop ? 'hidden xl:block' : ''}
-          trialDiff={
-            showStatDiffs && trialValue != null
-              ? diffVs(trialValue, activeStats.latest)
-              : undefined
-          }
-        />
-      </div>
+    <div
+      className={
+        desktop
+          ? 'grid w-36 shrink-0 grid-cols-2 gap-x-2 text-right xl:w-60 xl:grid-cols-3'
+          : MOBILE_MEMO_STATS_CLASS
+      }
+    >
+      <StatCell
+        label="平均"
+        value={activeStats.avg}
+        desktop={desktop}
+        trialDiff={diffFrom(activeStats.avg)}
+      />
+      <StatCell
+        label="最安"
+        value={activeStats.min}
+        highlightMin={!showStatDiffs}
+        desktop={desktop}
+        trialDiff={diffFrom(activeStats.min)}
+      />
+      <StatCell
+        label="直近"
+        value={activeStats.latest}
+        date={latestDate}
+        desktop={desktop}
+        className={desktop ? 'hidden xl:block' : ''}
+        trialDiff={diffFrom(activeStats.latest)}
+      />
     </div>
   )
 }
@@ -859,6 +862,7 @@ function StatCell({
   value,
   highlightMin,
   trialDiff,
+  date = null,
   desktop = false,
   className = '',
 }: {
@@ -866,6 +870,7 @@ function StatCell({
   value: number
   highlightMin?: boolean
   trialDiff?: number
+  date?: string | null
   desktop?: boolean
   className?: string
 }) {
@@ -873,9 +878,41 @@ function StatCell({
   const displayLabel = comparing ? `${label}比` : label
   const diffLabel = comparing ? formatComparisonDiffLabel(trialDiff) : null
 
-  const statMainClass = `font-bold tabular-nums leading-tight ${
-    desktop ? 'text-base' : 'text-lg'
-  } ${highlightMin ? 'text-[var(--rm-success)]' : 'text-[var(--rm-text-primary)]'}`
+  const statMainClass = `text-base font-bold tabular-nums leading-tight ${highlightMin ? 'text-[var(--rm-success)]' : 'text-[var(--rm-text-primary)]'}`
+
+  if (!desktop) {
+    return (
+      <div className="min-w-0 max-w-full">
+        <p className="flex items-baseline gap-1 whitespace-nowrap">
+          <span className="text-xs text-[var(--rm-text-muted)]">
+            {displayLabel}
+          </span>
+          <span
+            className={
+              comparing
+                ? 'rm-amount text-xs text-[var(--rm-text-muted)]'
+                : `rm-amount ${statMainClass}`
+            }
+          >
+            {formatYen(value, 1)}
+          </span>
+          {date && (
+            // 狭いときは日付を省き、単価を1段に収める
+            <span className="rm-amount hidden text-xs @xs:inline text-[var(--rm-text-muted)]">
+              {formatShortRecordedAt(date)}
+            </span>
+          )}
+        </p>
+        {comparing && diffLabel && (
+          <p
+            className={`font-bold ${diffColorClass(trialDiff)} ${comparisonDiffFontClass(diffLabel, desktop)}`}
+          >
+            {diffLabel}
+          </p>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className={`min-w-0 px-0.5 ${className}`}>
