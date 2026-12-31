@@ -26,6 +26,7 @@ import { listRecords } from '@/features/records/api/recordsApi'
 import type { PriceRecord, PriceUnit } from '@/features/records/types'
 import { toUserMessage } from '@/lib/userError'
 import {
+  formatShortRecordedAt,
   formatYen,
   supportsPerHundred,
   unitLabel,
@@ -65,7 +66,7 @@ const CHART_CLASS = {
 const DETAIL_CLASS = {
   stack: '',
   folder: 'split:hidden',
-  memo: '2xl:hidden',
+  memo: 'hidden',
 }
 
 type Props = {
@@ -343,8 +344,10 @@ export function FolderTrendPanel({
         aria-label="単価の推移"
         className={`rm-card min-w-0 rounded-[var(--rm-radius-panel)] ${SECTION_CLASS[layout]}`}
       >
-        <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold">
+        <div
+          className={`flex min-h-9 items-center justify-between gap-2 ${layout === 'memo' ? '' : 'flex-wrap'}`}
+        >
+          <h3 className="shrink-0 font-bold">
             単価の推移
             {layout === 'memo' && (
               <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
@@ -353,7 +356,27 @@ export function FolderTrendPanel({
               </span>
             )}
           </h3>
-          {layout !== 'memo' && filterControls}
+          {layout === 'memo' ? (
+            // 記録が横に並ぶ幅では、選んだ記録は一覧の枠で示す
+            <p
+              className="min-w-0 truncate text-sm 2xl:hidden"
+              aria-live="polite"
+            >
+              {selectedPoint && (
+                <>
+                  <span className="rm-amount text-[var(--rm-text-muted)]">
+                    {formatShortRecordedAt(selectedPoint.date)}
+                  </span>{' '}
+                  <span className="rm-amount font-bold">
+                    {formatYen(selectedPoint.value, 1)}
+                  </span>{' '}
+                  {selectedPoint.store}
+                </>
+              )}
+            </p>
+          ) : (
+            filterControls
+          )}
         </div>
 
         {error && <ErrorMessage>{error}</ErrorMessage>}

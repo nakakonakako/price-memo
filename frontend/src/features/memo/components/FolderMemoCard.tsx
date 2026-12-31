@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -23,6 +24,7 @@ import {
 import { DateInput } from '@/components/DateInput'
 import { StoreField } from '@/components/StoreField'
 import { Button } from '@/components/ui/Button'
+import { IconButton } from '@/components/ui/IconButton'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -142,6 +144,7 @@ export function FolderMemoCard({
   const [recordStoreChoice, setRecordStoreChoice] = useState<string | null>(
     null,
   )
+  const recordStoreId = useId()
   const [note, setNote] = useState('')
   const [recordedAt, setRecordedAt] = useState(todayISODate())
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -330,32 +333,35 @@ export function FolderMemoCard({
     </div>
   )
 
-  const actions = (onOpenFolder || onRemoveFromMemo) && (
-    <div className="ml-auto flex shrink-0 gap-2">
-      {onOpenFolder && (
-        <Button
-          variant="secondary"
-          onClick={onOpenFolder}
-          className="px-3 text-sm"
-          title="フォルダで記録を見る"
-        >
-          <ChartLine aria-hidden="true" className="h-4 w-4" />
-          履歴
-        </Button>
-      )}
-      {onRemoveFromMemo && (
-        <Button
-          variant="danger"
-          onClick={onRemoveFromMemo}
-          className="border border-[var(--rm-danger-border)] text-sm"
-          title="メモから外す（記録は残ります）"
-        >
-          <X aria-hidden="true" className="h-4 w-4" />
-          外す
-        </Button>
-      )}
-    </div>
+  const historyButton = onOpenFolder && (
+    <Button
+      variant="secondary"
+      onClick={onOpenFolder}
+      className="px-3 text-sm"
+      title="フォルダで記録を見る"
+    >
+      <ChartLine aria-hidden="true" className="h-4 w-4" />
+      履歴
+    </Button>
   )
+
+  const compareStoreField = (
+    <StoreField
+      value={compareStore}
+      onChange={setCompareStore}
+      allowRegister={false}
+      candidateNames={compareStoreCandidates}
+      placeholder="すべての店と比較"
+      clearable
+      clearFitsInput
+      clearAriaLabel="比較店舗をクリア"
+      className={fieldClass}
+    />
+  )
+
+  const trialHint = activeStats
+    ? '値段と内容量を入れると比べられます'
+    : '値段と内容量を入れると記録できます'
 
   const compareForm = (
     <form
@@ -363,23 +369,30 @@ export function FolderMemoCard({
       className={`space-y-3 ${isSplit ? '' : 'border-t border-[var(--rm-border-subtle)] px-3 py-3'} ${compactListDisplay ? 'hidden' : ''}`}
       onClick={(e) => e.stopPropagation()}
     >
-      {!isSplit && actions && <div className="flex">{actions}</div>}
-      <label className="block min-w-0 space-y-1">
-        <span className="text-sm text-[var(--rm-text-secondary)]">
-          比べる店
-        </span>
-        <StoreField
-          value={compareStore}
-          onChange={setCompareStore}
-          allowRegister={false}
-          candidateNames={compareStoreCandidates}
-          placeholder="すべての店の記録と比較"
-          clearable
-          clearFitsInput
-          clearAriaLabel="比較店舗をクリア"
-          className={fieldClass}
-        />
-      </label>
+      {!isSplit && (
+        <>
+          <div className="flex justify-end gap-2">
+            {historyButton}
+            {onRemoveFromMemo && (
+              <Button
+                variant="danger"
+                onClick={onRemoveFromMemo}
+                className="border border-[var(--rm-danger-border)] text-sm"
+                title="メモから外す（記録は残ります）"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+                外す
+              </Button>
+            )}
+          </div>
+          <label className="block min-w-0 space-y-1">
+            <span className="text-sm text-[var(--rm-text-secondary)]">
+              比べる店
+            </span>
+            {compareStoreField}
+          </label>
+        </>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-3 sm:gap-x-3">
         <label className="min-w-0 space-y-1">
@@ -398,7 +411,6 @@ export function FolderMemoCard({
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               onKeyDown={ignoreEnter}
-              placeholder="398"
             />
           </div>
         </label>
@@ -426,7 +438,6 @@ export function FolderMemoCard({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   onKeyDown={ignoreEnter}
-                  placeholder="250"
                 />
                 <div className="w-16 shrink-0 border-l border-[var(--rm-border-subtle)] bg-[var(--rm-surface-subtle)] [&_select]:h-full [&_select]:border-0 [&_select]:bg-transparent [&_select]:py-2 [&_select]:text-sm">
                   {select}
@@ -438,55 +449,70 @@ export function FolderMemoCard({
         </UnitField>
       </div>
 
-      {/* 結果が出ても下のボタンが動かないよう、PCでは高さをそろえる */}
-      <div className={isSplit ? 'flex min-h-9 items-center' : ''}>
-        {trialValue == null ? (
-          <p className="text-sm text-[var(--rm-text-muted)] [word-break:auto-phrase]">
-            {activeStats
-              ? '値段と内容量を入れると、平均・最安・直近との差が出ます。'
-              : '値段と内容量を入れると記録できます。次からは前の値段と比べられます。'}
-          </p>
-        ) : (
-          <p className="text-sm text-[var(--rm-text-secondary)]">
-            この商品の単価{' '}
-            <span
-              className={`rm-amount font-bold text-[var(--rm-text-primary)] ${
-                isSplit ? 'text-lg' : ''
-              }`}
-            >
-              {formatYen(trialValue, 1)}
-            </span>{' '}
-            {valueLabelFor(unit, trialBasis)}
-          </p>
-        )}
-      </div>
+      {isSplit ? (
+        <TrialResult
+          trialValue={trialValue}
+          valueLabel={valueLabelFor(unit, trialBasis)}
+          stats={compareOk ? activeStats : null}
+          hint={trialHint}
+        />
+      ) : trialValue == null ? (
+        <p className="text-sm text-[var(--rm-text-muted)] [word-break:auto-phrase]">
+          {trialHint}
+        </p>
+      ) : (
+        <p className="text-sm text-[var(--rm-text-secondary)]">
+          単価{' '}
+          <span className="rm-amount font-bold text-[var(--rm-text-primary)]">
+            {formatYen(trialValue, 1)}
+          </span>{' '}
+          {valueLabelFor(unit, trialBasis)}
+        </p>
+      )}
 
       {/* 上は比べるだけの入力、線から下は記録するための入力 */}
       <div className="space-y-3 border-t border-[var(--rm-border-subtle)] pt-4">
-        <label className="block min-w-0 space-y-1">
-          <span className="text-sm text-[var(--rm-text-secondary)]">
-            記録先の店
-          </span>
-          <StoreField
-            value={recordStore}
-            onChange={setRecordStoreChoice}
-            listInFlow={!isSplit}
-            className={fieldClass}
-          />
-        </label>
-
-        <button
-          type="button"
-          data-no-trash-drag
-          onClick={() => setDetailsOpen((v) => !v)}
-          className="flex w-full items-center gap-1 text-left text-xs text-[var(--rm-text-muted)] hover:text-[var(--rm-text-secondary)]"
-        >
-          <ChevronRight
-            aria-hidden="true"
-            className={`h-4 w-4 transition-transform ${detailsOpen ? 'rotate-90' : ''}`}
-          />
-          日付・補足
-        </button>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <label
+              htmlFor={recordStoreId}
+              className="text-[var(--rm-text-secondary)]"
+            >
+              記録先の店
+            </label>
+            <button
+              type="button"
+              data-no-trash-drag
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((v) => !v)}
+              className="flex items-center gap-1 rounded-sm text-xs text-[var(--rm-text-muted)] hover:text-[var(--rm-text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)] max-lg:min-h-9"
+            >
+              <ChevronRight
+                aria-hidden="true"
+                className={`h-4 w-4 transition-transform ${detailsOpen ? 'rotate-90' : ''}`}
+              />
+              日付・補足
+            </button>
+          </div>
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <StoreField
+                id={recordStoreId}
+                value={recordStore}
+                onChange={setRecordStoreChoice}
+                listInFlow={!isSplit}
+                className={fieldClass}
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={saving || trialValue == null}
+              className="shrink-0"
+            >
+              {saving ? '保存中...' : '記録する'}
+            </Button>
+          </div>
+        </div>
 
         {detailsOpen ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -514,14 +540,6 @@ export function FolderMemoCard({
             </label>
           </div>
         ) : null}
-
-        <Button
-          type="submit"
-          disabled={saving || trialValue == null}
-          className="w-full"
-        >
-          {saving ? '保存中...' : '記録する'}
-        </Button>
       </div>
 
       {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -698,10 +716,17 @@ export function FolderMemoCard({
                         </p>
                         {(isSplit || !isOpen) && activeStats && (
                           <div className="flex gap-3 text-xs text-[var(--rm-text-muted)]">
-                            <span className="rm-amount">
-                              {activeStats.latestDate}
+                            {/* 絞っているときは店の名前を優先する */}
+                            {!(isSplit && compareStore.trim()) && (
+                              <span
+                                className={`rm-amount ${isSplit ? 'max-xl:hidden' : ''}`}
+                              >
+                                {activeStats.latestDate}
+                              </span>
+                            )}
+                            <span className="shrink-0">
+                              {activeStats.valueLabel}
                             </span>
-                            <span>{activeStats.valueLabel}</span>
                             {compareStore.trim() && (
                               <p className="truncate">{compareStore.trim()}</p>
                             )}
@@ -720,6 +745,14 @@ export function FolderMemoCard({
                           {noStatsMessage}
                         </p>
                       )}
+                      {isSplit && onRemoveFromMemo && (
+                        <IconButton
+                          Icon={X}
+                          label={`${displayName}をメモから外す`}
+                          tone="danger"
+                          onClick={onRemoveFromMemo}
+                        />
+                      )}
                     </div>
                   )}
                 </div>
@@ -735,22 +768,24 @@ export function FolderMemoCard({
         selected &&
         detailContainer != null &&
         createPortal(
-          <div className="grid gap-4 2xl:h-full 2xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] 2xl:grid-rows-[1fr_18rem]">
+          <div className="grid gap-4 2xl:h-full 2xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] 2xl:grid-rows-[auto_minmax(0,1fr)]">
             <div className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:p-5">
-              <div className="flex flex-wrap items-start gap-2">
-                <h2 className="min-w-0 pt-1 text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="min-w-0 flex-1 basis-40 text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
                   {displayName}
                 </h2>
-                {actions}
+                {/* 店が1つだけなら、絞っても変わらない */}
+                {compareStoreCandidates.length > 1 && (
+                  <div
+                    role="group"
+                    aria-label="比べる店"
+                    className="w-40 max-xl:order-last max-xl:w-full"
+                  >
+                    {compareStoreField}
+                  </div>
+                )}
+                {historyButton}
               </div>
-              {activeStats && (
-                <MemoStatsGrid
-                  activeStats={activeStats}
-                  showStatDiffs={showStatDiffs}
-                  trialValue={trialValue}
-                  large
-                />
-              )}
               {unitToggle}
               {compareForm}
             </div>
@@ -776,8 +811,8 @@ export function FolderMemoCard({
 const MEMO_CHART_LIMIT = 10
 
 /**
- * 比べた値段の元になった記録と、その推移。広い画面では、比較欄の右に記録、
- * 下の残りいっぱいにグラフを置く。グラフと記録は選択を共有する。
+ * 比べた値段の元になった記録と、その推移。広い画面では、比較欄の下にグラフ、
+ * 右に記録を置く。グラフと記録は選択を共有する。
  */
 function MemoRecords({
   folderId,
@@ -808,10 +843,10 @@ function MemoRecords({
 
   return (
     <>
-      {/* 高さは比較欄に合わせ、入りきらない記録はこの中でスクロールする */}
+      {/* 入りきらない記録はこの中でスクロールする */}
       <section
         aria-label="記録"
-        className="rm-card flex min-w-0 flex-col rounded-[var(--rm-radius-panel)] p-4 max-2xl:order-last xl:p-5 2xl:h-0 2xl:min-h-full"
+        className="rm-card flex min-w-0 flex-col rounded-[var(--rm-radius-panel)] p-4 max-2xl:order-last xl:p-5 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1 2xl:max-h-full 2xl:self-start"
       >
         <h3 className="font-bold">
           記録
@@ -863,7 +898,7 @@ function MemoRecords({
       </section>
       {/* 1件だけでは推移にならない */}
       {records.length > 1 && (
-        <div className="min-w-0 2xl:col-span-2">
+        <div className="min-w-0 2xl:h-full 2xl:max-h-80 2xl:min-h-56">
           <Suspense
             fallback={
               <div className="rm-card h-full rounded-[var(--rm-radius-panel)] p-5">
@@ -897,20 +932,15 @@ function MemoStatsGrid({
   showStatDiffs,
   trialValue,
   desktop = false,
-  large = false,
 }: {
   activeStats: FolderStats
   showStatDiffs: boolean
   trialValue: number | null
   desktop?: boolean
-  /** PCの比較欄。いちばん見たい数字なので、一覧より少し大きく出す */
-  large?: boolean
 }) {
   const gridClass = desktop
     ? 'grid w-36 shrink-0 grid-cols-2 gap-x-2 text-right xl:w-60 xl:grid-cols-3'
-    : large
-      ? 'grid grid-cols-3 gap-2'
-      : MOBILE_MEMO_STATS_GRID_CLASS
+    : MOBILE_MEMO_STATS_GRID_CLASS
   return (
     <div className={desktop ? 'shrink-0' : 'min-w-0 text-center'}>
       <div className={gridClass}>
@@ -918,8 +948,6 @@ function MemoStatsGrid({
           label="平均"
           value={activeStats.avg}
           desktop={desktop}
-          large={large}
-          className={desktop ? 'hidden xl:block' : ''}
           trialDiff={
             showStatDiffs && trialValue != null
               ? diffVs(trialValue, activeStats.avg)
@@ -931,7 +959,6 @@ function MemoStatsGrid({
           value={activeStats.min}
           highlightMin={!showStatDiffs}
           desktop={desktop}
-          large={large}
           trialDiff={
             showStatDiffs && trialValue != null
               ? diffVs(trialValue, activeStats.min)
@@ -942,7 +969,7 @@ function MemoStatsGrid({
           label="直近"
           value={activeStats.latest}
           desktop={desktop}
-          large={large}
+          className={desktop ? 'hidden xl:block' : ''}
           trialDiff={
             showStatDiffs && trialValue != null
               ? diffVs(trialValue, activeStats.latest)
@@ -960,7 +987,6 @@ function StatCell({
   highlightMin,
   trialDiff,
   desktop = false,
-  large = false,
   className = '',
 }: {
   label: string
@@ -968,40 +994,25 @@ function StatCell({
   highlightMin?: boolean
   trialDiff?: number
   desktop?: boolean
-  large?: boolean
   className?: string
 }) {
   const comparing = trialDiff != null
-  const cheaper = comparing && trialDiff < -0.005
-  const same = comparing && isSameComparisonDiff(trialDiff)
   const displayLabel = comparing ? `${label}比` : label
   const diffLabel = comparing ? formatComparisonDiffLabel(trialDiff) : null
 
-  const diffColorClass = same
-    ? 'font-bold text-[var(--rm-text-muted)]'
-    : cheaper
-      ? 'font-bold text-[var(--rm-success)]'
-      : 'font-bold text-[var(--rm-warning)]'
-
   const statMainClass = `font-bold tabular-nums leading-tight ${
-    large ? 'text-xl' : desktop ? 'text-base' : 'text-lg'
+    desktop ? 'text-base' : 'text-lg'
   } ${highlightMin ? 'text-[var(--rm-success)]' : 'text-[var(--rm-text-primary)]'}`
 
   return (
-    <div
-      className={`min-w-0 ${
-        large
-          ? 'flex min-h-[4.5rem] flex-col justify-center rounded-md bg-[var(--rm-surface-subtle)] px-1 py-1.5'
-          : 'px-0.5'
-      } ${className}`}
-    >
+    <div className={`min-w-0 px-0.5 ${className}`}>
       <p className="truncate text-xs text-[var(--rm-text-muted)]">
         {displayLabel}
       </p>
       {comparing && diffLabel ? (
         <>
           <p
-            className={`${diffColorClass} ${comparisonDiffFontClass(diffLabel, desktop, large)}`}
+            className={`font-bold ${diffColorClass(trialDiff)} ${comparisonDiffFontClass(diffLabel, desktop)}`}
           >
             {diffLabel}
           </p>
@@ -1014,4 +1025,66 @@ function StatCell({
       )}
     </div>
   )
+}
+
+/**
+ * PCの比較欄の結果。平均などの値そのものは左の一覧にあるので、差だけを出す。
+ * 入力の前後で下の欄が動かないよう、高さを先に取っておく。
+ */
+function TrialResult({
+  trialValue,
+  valueLabel,
+  stats,
+  hint,
+}: {
+  trialValue: number | null
+  valueLabel: string
+  stats: FolderStats | null
+  hint: string
+}) {
+  const diffs =
+    trialValue != null && stats
+      ? [
+          { label: '平均比', diff: diffVs(trialValue, stats.avg) },
+          { label: '最安比', diff: diffVs(trialValue, stats.min) },
+          { label: '直近比', diff: diffVs(trialValue, stats.latest) },
+        ]
+      : []
+  return (
+    <div className="@container rounded-md bg-[var(--rm-surface-subtle)] px-3">
+      <div className="flex min-h-28 items-center @md:min-h-[4.5rem]">
+        {trialValue == null ? (
+          <p className="w-full text-center text-sm text-[var(--rm-text-muted)] [word-break:auto-phrase]">
+            {hint}
+          </p>
+        ) : (
+          <dl className="grid w-full grid-cols-3 gap-x-2 gap-y-2 text-center @md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+            <div className="@max-md:col-span-3">
+              <dt className="text-xs text-[var(--rm-text-muted)]">
+                単価（{valueLabel}）
+              </dt>
+              <dd className="text-xl leading-tight font-bold tabular-nums">
+                {formatYen(trialValue, 1)}
+              </dd>
+            </div>
+            {diffs.map(({ label, diff }) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-[var(--rm-text-muted)]">{label}</dt>
+                <dd
+                  className={`font-bold @md:text-lg ${diffColorClass(diff)} ${comparisonDiffFontClass(formatComparisonDiffLabel(diff), false)}`}
+                >
+                  {formatComparisonDiffLabel(diff)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function diffColorClass(diff: number) {
+  if (isSameComparisonDiff(diff)) return 'text-[var(--rm-text-muted)]'
+  return diff < -0.005 ? 'text-[var(--rm-success)]' : 'text-[var(--rm-warning)]'
 }

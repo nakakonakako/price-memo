@@ -137,13 +137,9 @@ export function formatComparisonDiffLabel(diff: number, digits = 1): string {
 export function comparisonDiffFontClass(
   label: string,
   desktop: boolean,
-  large = false,
 ): string {
   const base =
     'max-w-full overflow-hidden text-ellipsis whitespace-nowrap tabular-nums leading-tight'
-  if (large) {
-    return `${base} ${label.length <= 8 ? 'text-xl' : 'text-lg'}`
-  }
   if (desktop) {
     return `${base} text-base sm:text-lg`
   }

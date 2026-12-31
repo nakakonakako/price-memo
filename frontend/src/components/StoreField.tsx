@@ -22,6 +22,8 @@ import { X } from 'lucide-react'
 import { toUserMessage } from '@/lib/userError'
 
 type Props = {
+  /** 見出しの label と結ぶとき */
+  id?: string
   value: string
   onChange: (name: string) => void
   disabled?: boolean
@@ -43,6 +45,7 @@ type Props = {
 }
 
 export function StoreField({
+  id,
   value,
   onChange,
   disabled,
@@ -140,7 +143,7 @@ export function StoreField({
     ? `${fieldClass} min-h-0 border-0 bg-transparent py-2 outline-none focus:border-0 focus:ring-0${showClear ? ' pr-11' : ''}`
     : `${fieldClass}${showClear ? ' pr-11' : ''}`
   const clearInsetWrapClass =
-    'relative flex w-full min-h-11 items-stretch overflow-hidden rounded-md border border-[var(--rm-border)] bg-[var(--rm-surface)] focus-within:border-[var(--rm-focus)]'
+    'relative flex w-full min-h-11 items-stretch overflow-hidden rounded-md border border-[var(--rm-border-field)] lg:min-h-9 bg-[var(--rm-surface)] focus-within:border-[var(--rm-focus)]'
 
   const pick = (name: string) => {
     onChange(name)
@@ -201,6 +204,7 @@ export function StoreField({
       <div className={useClearInset ? clearInsetWrapClass : 'relative'}>
         <input
           ref={inputRef}
+          id={id}
           type="text"
           value={displayedQuery}
           onChange={(e) => {

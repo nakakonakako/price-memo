@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { useState } from 'react'
 import type { PriceRecord } from '@/features/records/types'
 import {
@@ -567,7 +574,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     expect(compareProps?.allowRegister).toBe(false)
     expect(compareProps?.clearable).toBe(true)
     expect(compareProps?.clearAriaLabel).toBe('比較店舗をクリア')
-    expect(compareProps?.placeholder).toBe('すべての店の記録と比較')
+    expect(compareProps?.placeholder).toBe('すべての店と比較')
 
     const recordProps = recordStoreField.mock.calls.at(-1)?.[0]
     expect(recordProps?.candidateNames).toBeUndefined()
@@ -777,7 +784,15 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
 })
 
 describe('FolderMemoCard list and detail side by side', () => {
-  function Harness({ onSelect }: { onSelect: () => void }) {
+  function Harness({
+    onSelect,
+    onRemove,
+    records = [],
+  }: {
+    onSelect: () => void
+    onRemove?: () => void
+    records?: PriceRecord[]
+  }) {
     const [container, setContainer] = useState<HTMLElement | null>(null)
     const [selected, setSelected] = useState(true)
     return (
@@ -785,8 +800,9 @@ describe('FolderMemoCard list and detail side by side', () => {
         <FolderMemoCard
           folderId="f1"
           folderName="牛乳"
-          records={[]}
+          records={records}
           onSaved={vi.fn()}
+          onRemoveFromMemo={onRemove}
           detailContainer={container}
           selected={selected}
           onSelect={() => {
@@ -822,5 +838,31 @@ describe('FolderMemoCard list and detail side by side', () => {
     fireEvent.click(screen.getByTestId('draggable'))
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect((screen.getByLabelText('値段') as HTMLInputElement).value).toBe('250')
+  })
+  it('shows only the differences in the detail and leaves the prices to the list', () => {
+    render(<Harness onSelect={vi.fn()} records={sampleRecords} />)
+    const detail = within(screen.getByLabelText('詳細'))
+    expect(detail.queryByText('平均')).toBeNull()
+    expect(screen.getByText('平均')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('値段'), {
+      target: { value: '200' },
+    })
+    fireEvent.change(screen.getByLabelText('内容量'), {
+      target: { value: '100' },
+    })
+    expect(detail.getByText('平均比')).toBeTruthy()
+    expect(screen.getByText('平均')).toBeTruthy()
+  })
+
+  it('removes the memo from the list row without selecting it', () => {
+    const onSelect = vi.fn()
+    const onRemove = vi.fn()
+    render(<Harness onSelect={onSelect} onRemove={onRemove} />)
+    const button = screen.getByRole('button', { name: '牛乳をメモから外す' })
+    expect(screen.getByLabelText('詳細').contains(button)).toBe(false)
+    fireEvent.click(button)
+    expect(onRemove).toHaveBeenCalledTimes(1)
+    expect(onSelect).not.toHaveBeenCalled()
   })
 })
