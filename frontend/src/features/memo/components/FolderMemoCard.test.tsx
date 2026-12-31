@@ -252,7 +252,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
       target: { value: '250' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
 
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
@@ -298,7 +298,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '200' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -332,7 +332,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     })
 
     expect(
-      (screen.getByRole('button', { name: 'この価格を記録' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: '店を選んで記録' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true)
   })
@@ -356,7 +356,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     })
 
     expect(
-      (screen.getByRole('button', { name: 'この価格を記録' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: '店を選んで記録' }) as HTMLButtonElement)
         .disabled,
     ).toBe(false)
   })
@@ -478,7 +478,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -496,7 +496,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
 
     await waitFor(() => {
       expect((screen.getByLabelText('record-store') as HTMLInputElement).value).toBe(
@@ -544,7 +544,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
 
     expect(screen.getByLabelText('record-store')).toBeTruthy()
     expect(recordStoreField).toHaveBeenCalled()
@@ -606,7 +606,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '新店' },
     })
@@ -718,7 +718,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '500' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -755,7 +755,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'この価格を記録' }))
+    fireEvent.click(screen.getByRole('button', { name: '店を選んで記録' }))
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
