@@ -9,7 +9,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChartLine, ChevronRight, GripVertical, X } from 'lucide-react'
+import { Folder, ChevronRight, GripVertical, X } from 'lucide-react'
 import { DraggableCatalogItem } from '@/components/catalog/DraggableCatalogItem'
 import { useTrashDragOptional } from '@/components/trash/TrashDragContext'
 import { MemoTrend, PastPrices } from './MemoDetail'
@@ -136,7 +136,6 @@ export function FolderMemoCard({
   const recordStoreId = useId()
   const [note, setNote] = useState('')
   const [recordedAt, setRecordedAt] = useState(todayISODate())
-  const [detailsOpen, setDetailsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [savedMsg, setSavedMsg] = useState<string | null>(null)
@@ -243,11 +242,11 @@ export function FolderMemoCard({
     setError(null)
     setSavedMsg(null)
     if (!recordStore.trim()) {
-      setError('記録先の店を選んでください')
+      setError('店を選んでください')
       return
     }
     if (price.trim() === '') {
-      setError('価格は 0 以上の整数（円）で入力してください')
+      setError('値段は0以上の整数で入力してください')
       return
     }
     const savePrice = Number(price)
@@ -256,11 +255,11 @@ export function FolderMemoCard({
       savePrice < 0 ||
       !Number.isInteger(savePrice)
     ) {
-      setError('価格は 0 以上の整数（円）で入力してください')
+      setError('値段は0以上の整数で入力してください')
       return
     }
     if (!Number.isFinite(amountN) || amountN <= 0) {
-      setError('内容量は 0 より大きくしてください')
+      setError('内容量は0より大きい数で入力してください')
       return
     }
     if (!unit.trim()) {
@@ -268,7 +267,7 @@ export function FolderMemoCard({
       return
     }
     if (!recordedAt) {
-      setError('確認日を入力してください')
+      setError('日付を入力してください')
       return
     }
 
@@ -323,14 +322,9 @@ export function FolderMemoCard({
   )
 
   const historyButton = onOpenFolder && (
-    <Button
-      variant="secondary"
-      onClick={onOpenFolder}
-      className="px-3 text-sm"
-      title="フォルダで記録を見る"
-    >
-      <ChartLine aria-hidden="true" className="h-4 w-4" />
-      履歴
+    <Button variant="secondary" onClick={onOpenFolder} className="px-3 text-sm">
+      <Folder aria-hidden="true" className="h-4 w-4" />
+      フォルダで見る
     </Button>
   )
 
@@ -340,10 +334,10 @@ export function FolderMemoCard({
       onChange={setCompareStore}
       allowRegister={false}
       candidateNames={compareStoreCandidates}
-      placeholder="すべての店と比較"
+      placeholder="店で絞り込む"
       clearable
       clearFitsInput
-      clearAriaLabel="比較店舗をクリア"
+      clearAriaLabel="店の絞り込みを解除"
       className={fieldClass}
     />
   )
@@ -405,79 +399,70 @@ export function FolderMemoCard({
     </div>
   )
 
+  const trialUnitPrice = (
+    <p className="flex items-baseline justify-between gap-2">
+      <span className="text-sm text-[var(--rm-text-secondary)]">単価</span>
+      <span className="rm-amount text-xl font-bold">
+        {trialValue == null ? '—' : formatYen(trialValue, 1)}
+        <span className="ml-1 text-sm font-normal text-[var(--rm-text-muted)]">
+          {valueLabelFor(unit, trialBasis)}
+        </span>
+      </span>
+    </p>
+  )
+
   const recordFields = (
     <>
       {/* 上は比べるだけの入力、線から下は記録するための入力 */}
       <div className="space-y-3 border-t border-[var(--rm-border-subtle)] pt-4">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-bold">この値段を記録</h3>
-            <button
-              type="button"
-              data-no-trash-drag
-              aria-expanded={detailsOpen}
-              onClick={() => setDetailsOpen((v) => !v)}
-              className="flex items-center gap-1 rounded-sm text-xs text-[var(--rm-text-muted)] hover:text-[var(--rm-text-secondary)] focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)] max-lg:min-h-9"
+        <h3 className="text-base font-bold">この値段を記録</h3>
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:gap-x-3">
+          <div className="min-w-0 space-y-1">
+            <label
+              htmlFor={recordStoreId}
+              className="block text-sm text-[var(--rm-text-secondary)]"
             >
-              <ChevronRight
-                aria-hidden="true"
-                className={`h-4 w-4 transition-transform ${detailsOpen ? 'rotate-90' : ''}`}
-              />
-              日付・補足
-            </button>
+              店
+            </label>
+            <StoreField
+              id={recordStoreId}
+              value={recordStore}
+              onChange={setRecordStoreChoice}
+              listInFlow={!isSplit}
+              className={fieldClass}
+            />
           </div>
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1 space-y-1">
-              <label
-                htmlFor={recordStoreId}
-                className="block text-sm text-[var(--rm-text-secondary)]"
-              >
-                店
-              </label>
-              <StoreField
-                id={recordStoreId}
-                value={recordStore}
-                onChange={setRecordStoreChoice}
-                listInFlow={!isSplit}
-                className={fieldClass}
-              />
-            </div>
-            <Button
-              type="submit"
-              disabled={saving || trialValue == null}
-              className="shrink-0"
-            >
-              {saving ? '保存中...' : '記録する'}
-            </Button>
-          </div>
+          <label className="min-w-0 space-y-1">
+            <span className="block text-sm text-[var(--rm-text-secondary)]">
+              日付
+            </span>
+            <DateInput
+              wrapClassName="px-2.5"
+              value={recordedAt}
+              onChange={(e) => setRecordedAt(e.target.value)}
+            />
+          </label>
         </div>
-
-        {detailsOpen ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="min-w-0 space-y-1">
-              <span className="text-sm text-[var(--rm-text-secondary)]">
-                確認日
-              </span>
-              <DateInput
-                wrapClassName="px-2.5"
-                value={recordedAt}
-                onChange={(e) => setRecordedAt(e.target.value)}
-              />
-            </label>
-            <label className="min-w-0 space-y-1 sm:col-span-1">
-              <span className="text-sm text-[var(--rm-text-secondary)]">
-                補足
-              </span>
-              <input
-                type="text"
-                className={fieldClass}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder=""
-              />
-            </label>
-          </div>
-        ) : null}
+        <div className="flex items-end gap-2 sm:gap-3">
+          <label className="min-w-0 flex-1 space-y-1">
+            <span className="block text-sm text-[var(--rm-text-secondary)]">
+              補足（任意）
+            </span>
+            <input
+              type="text"
+              className={fieldClass}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <Button
+            type="submit"
+            disabled={saving || trialValue == null}
+            className="shrink-0"
+          >
+            {saving ? '保存中...' : '記録する'}
+          </Button>
+        </div>
       </div>
 
       {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -510,30 +495,12 @@ export function FolderMemoCard({
           </Button>
         )}
       </div>
-      <label className="block min-w-0 space-y-1">
-        <span className="text-sm text-[var(--rm-text-secondary)]">
-          比べる店
-        </span>
+      <div role="group" aria-label="店で絞り込む">
         {compareStoreField}
-      </label>
+      </div>
       {trialInputs}
 
-      {trialValue == null ? (
-        <p className="text-sm text-[var(--rm-text-muted)] [word-break:auto-phrase]">
-          {activeStats
-            ? '値段と内容量を入れると比べられます'
-            : '値段と内容量を入れると記録できます'}
-        </p>
-      ) : (
-        <p className="text-sm text-[var(--rm-text-secondary)]">
-          単価{' '}
-          <span className="rm-amount font-bold text-[var(--rm-text-primary)]">
-            {formatYen(trialValue, 1)}
-          </span>{' '}
-          {valueLabelFor(unit, trialBasis)}
-        </p>
-      )}
-
+      {trialUnitPrice}
       {recordFields}
     </form>
   )
@@ -759,9 +726,27 @@ export function FolderMemoCard({
               </h2>
               {historyButton}
             </div>
-            {/* 左で入れて、右で比べる。横に並ばない幅では、結果を上に出す */}
+            {/* 左にこれまでの単価、右に入力。横に並ばない幅では縦に積む */}
             <div className="@container">
               <div className="grid gap-4 @2xl:grid-cols-2">
+                <PastPrices
+                  stats={compareOk ? activeStats : null}
+                  trialValue={trialValue}
+                  emptyText={
+                    records.length > 0
+                      ? `「${unitLabel(unit)}」の記録はまだありません`
+                      : 'まだ記録がありません'
+                  }
+                  unitToggle={unitToggle}
+                  storeFilter={
+                    // 店が1つだけなら、絞っても変わらない
+                    compareStoreCandidates.length > 1 && (
+                      <div role="group" aria-label="店で絞り込む">
+                        {compareStoreField}
+                      </div>
+                    )
+                  }
+                />
                 <form
                   onSubmit={(e) => void handleSave(e)}
                   className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:p-5"
@@ -770,29 +755,9 @@ export function FolderMemoCard({
                     見つけた値段
                   </h3>
                   {trialInputs}
+                  {trialUnitPrice}
                   {recordFields}
                 </form>
-                <div className="grid min-w-0 @max-2xl:order-first">
-                  <PastPrices
-                    stats={compareOk ? activeStats : null}
-                    valueLabel={valueLabelFor(unit, trialBasis)}
-                    trialValue={trialValue}
-                    emptyText={
-                      records.length > 0
-                        ? `「${unitLabel(unit)}」の記録はまだありません`
-                        : 'まだ記録がありません'
-                    }
-                    unitToggle={unitToggle}
-                    storeFilter={
-                      // 店が1つだけなら、絞っても変わらない
-                      compareStoreCandidates.length > 1 && (
-                        <div role="group" aria-label="比べる店">
-                          {compareStoreField}
-                        </div>
-                      )
-                    }
-                  />
-                </div>
               </div>
             </div>
             {activeStats && (

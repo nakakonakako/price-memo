@@ -25,7 +25,7 @@ export function FolderField({
   disabled,
   required,
   className = '',
-  placeholder = '品目名で検索',
+  placeholder = '品目名を入力',
 }: Props) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -98,7 +98,7 @@ export function FolderField({
         selectFolder(latestMatch)
         return
       }
-      setFieldError(toUserMessage(err, '品目の登録に失敗しました。'))
+      setFieldError(toUserMessage(err, '品目の追加に失敗しました。'))
     } finally {
       registerLockRef.current = false
       setRegistering(false)
@@ -148,7 +148,7 @@ export function FolderField({
           {filtered.length === 0 && !showRegister ? (
             <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">
               {folders.length === 0
-                ? '品目がまだありません。名前を入力して登録してください。'
+                ? '品目がまだありません。品目名を入力すると追加できます。'
                 : '一致する品目がありません。'}
             </p>
           ) : (
@@ -174,7 +174,7 @@ export function FolderField({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void registerNew()}
             >
-              「{trimmedQuery}」を品目に登録
+              「{trimmedQuery}」を品目に追加
             </button>
           )}
         </div>

@@ -160,7 +160,7 @@ describe('FoldersPage detail on wide screens', () => {
     render(<FoldersPage />)
     fireEvent.click(screen.getByRole('button', { name: '店' }))
     expect(screen.queryByRole('region', { name: '品目別の単価' })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: '品目別を見る' }))
+    fireEvent.click(await screen.findByRole('button', { name: '品目別に見る' }))
     const table = await screen.findByRole('region', { name: '品目別の単価' })
     await waitFor(() => expect(rowOf('milk-new')).toBeTruthy())
 

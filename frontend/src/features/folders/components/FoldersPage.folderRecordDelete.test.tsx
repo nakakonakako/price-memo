@@ -283,7 +283,7 @@ describe('FoldersPage folder record delete', () => {
       fireEvent.change(readingInput, { target: { value: 'ぎゅうにゅう' } })
       expect(renameFolderInPage).not.toHaveBeenCalled()
 
-      fireEvent.click(screen.getByRole('button', { name: '読み仮名をクリア' }))
+      fireEvent.click(screen.getByRole('button', { name: '読み仮名を消す' }))
       expect(readingInput.value).toBe('')
       expect(
         screen.getByRole('textbox', { name: '読み仮名（任意）' }),

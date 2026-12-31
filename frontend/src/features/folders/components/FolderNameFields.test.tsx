@@ -48,7 +48,7 @@ describe('FolderNameFields', () => {
     }) as HTMLInputElement
     expect(readingInput.className).toContain('pr-9')
     expect(readingInput.className).toContain('min-w-0')
-    expect(screen.queryByRole('button', { name: '読み仮名をクリア' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '読み仮名を消す' })).toBeNull()
   })
 
   it('keeps the two-row layout height stable when toggling the reading field', () => {
@@ -69,13 +69,13 @@ describe('FolderNameFields', () => {
       name: '読み仮名（任意）',
     }) as HTMLInputElement
     expect(readingInput.value).toBe('ぎゅうにゅう')
-    fireEvent.click(screen.getByRole('button', { name: '読み仮名をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を消す' }))
     expect(readingInput.value).toBe('')
-    expect(screen.queryByRole('button', { name: '読み仮名をクリア' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '読み仮名を消す' })).toBeNull()
     expect(screen.getByRole('textbox', { name: '読み仮名（任意）' })).toBeTruthy()
     fireEvent.change(readingInput, { target: { value: 'みるく' } })
     expect(readingInput.value).toBe('みるく')
-    expect(screen.getByRole('button', { name: '読み仮名をクリア' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '読み仮名を消す' })).toBeTruthy()
   })
 
   it('restores the reading from before edit when cancel is invoked without saving', () => {
@@ -108,7 +108,7 @@ describe('FolderNameFields', () => {
       name: '読み仮名（任意）',
     }) as HTMLInputElement
     fireEvent.change(readingInput, { target: { value: 'へんこう' } })
-    fireEvent.click(screen.getByRole('button', { name: '読み仮名をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を消す' }))
     expect(readingInput.value).toBe('')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(readingInput.value).toBe(readingAtEditStart)

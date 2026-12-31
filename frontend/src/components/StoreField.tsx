@@ -51,11 +51,11 @@ export function StoreField({
   disabled,
   required,
   className = '',
-  placeholder = '店名で検索',
+  placeholder = '店名を入力',
   allowRegister = true,
   candidateNames,
   clearable = false,
-  clearAriaLabel = 'クリア',
+  clearAriaLabel = '消す',
   clearFitsInput = false,
   listInFlow = false,
 }: Props) {
@@ -173,7 +173,7 @@ export function StoreField({
       upsertStoresCache(created, epoch)
       pick(created.name)
     } catch (err) {
-      setFieldError(toUserMessage(err, '店の登録に失敗しました。'))
+      setFieldError(toUserMessage(err, '店の追加に失敗しました。'))
     } finally {
       setRegistering(false)
     }
@@ -249,10 +249,10 @@ export function StoreField({
             <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">
               {candidateStores
                 ? candidateStores.length === 0
-                  ? 'この品目の記録にある店がありません。'
+                  ? '記録のある店がありません。'
                   : '一致する店がありません。'
                 : listStores.length === 0
-                  ? '店がまだありません。名前を入力して登録してください。'
+                  ? '店がまだありません。店名を入力すると追加できます。'
                   : '一致する店がありません。'}
             </p>
           ) : (
@@ -278,7 +278,7 @@ export function StoreField({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void registerNew()}
             >
-              「{trimmedQuery}」を店に登録
+              「{trimmedQuery}」を店に追加
             </button>
           )}
         </div>
