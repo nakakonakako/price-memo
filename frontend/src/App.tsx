@@ -11,13 +11,13 @@ import type { Session } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import { Auth } from '@/components/Auth'
 import { MainLayout, type TabId } from '@/components/MainLayout'
+import { PrivacyPolicyPage } from '@/components/PrivacyPolicyPage'
 import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { useAuth } from '@/contexts/AuthContext'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { FolderDetailRequest } from '@/features/folders/folderDetailRequest'
 import { ShoppingMemoPage } from '@/features/memo/components/ShoppingMemoPage'
 import { DataDeletionDialog } from '@/features/data-management/components/DataDeletionDialog'
-import { DataHandlingDialog } from '@/features/data-management/components/DataHandlingDialog'
 import { installResumeSyncListeners } from '@/lib/resumeSync'
 import {
   clearPendingExternalSync,
@@ -70,10 +70,8 @@ function AuthenticatedApp({
 }) {
   const [tab, setTab] = useState<TabId>('memo')
   const [dataGeneration, setDataGeneration] = useState(0)
-  const [accountDialog, setAccountDialog] = useState<
-    'dataHandling' | 'deletion' | null
-  >(null)
-  const closeAccountDialog = useCallback(() => setAccountDialog(null), [])
+  const [isDeletionOpen, setIsDeletionOpen] = useState(false)
+  const closeDeletion = useCallback(() => setIsDeletionOpen(false), [])
   const [visited, setVisited] = useState<Record<TabId, boolean>>({
     memo: true,
     folders: false,
@@ -114,9 +112,15 @@ function AuthenticatedApp({
     setTab('memo')
     setFolderDetailRequest(null)
     setVisited((prev) => ({ ...prev, memo: true }))
-    setAccountDialog(null)
+    setIsDeletionOpen(false)
     toast.success('データを削除しました')
   }, [])
+
+  const handleAccountDeleted = useCallback(() => {
+    toast.success('アカウントを削除しました')
+    // この端末に残ったログイン情報を消し、ログイン画面に戻る
+    void logout()
+  }, [logout])
 
   useEffect(() => installResumeSyncListeners(), [])
 
@@ -152,8 +156,7 @@ function AuthenticatedApp({
       userLabel={session.user.email ?? 'ユーザー'}
       isDemo={isDemo}
       onLogout={() => void logout()}
-      onOpenDataHandling={() => setAccountDialog('dataHandling')}
-      onOpenDeletion={() => setAccountDialog('deletion')}
+      onOpenDeletion={() => setIsDeletionOpen(true)}
       hiddenTabs={isLargeScreen ? ['trends'] : []}
     >
       <TabPanel active={activeTab === 'memo'} key={`memo-${dataGeneration}`}>
@@ -181,14 +184,11 @@ function AuthenticatedApp({
           </Suspense>
         </TabPanel>
       )}
-      <DataHandlingDialog
-        open={accountDialog === 'dataHandling'}
-        onClose={closeAccountDialog}
-      />
       <DataDeletionDialog
-        open={accountDialog === 'deletion'}
-        onClose={closeAccountDialog}
+        open={isDeletionOpen}
+        onClose={closeDeletion}
         onDataDeleted={handleMyDataDeleted}
+        onAccountDeleted={handleAccountDeleted}
       />
     </MainLayout>
   )
@@ -196,6 +196,11 @@ function AuthenticatedApp({
 
 export default function App() {
   const { session, isLoading, isDemo, logout } = useAuth()
+
+  // ログイン前でも、初めての人が読めるようにする
+  if (window.location.pathname.replace(/\/+$/, '') === '/privacy') {
+    return <PrivacyPolicyPage />
+  }
 
   if (isLoading) {
     return (

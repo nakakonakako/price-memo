@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/contexts/AuthContext'
-import { DataHandlingDisclosure } from '@/features/data-management/components/DataHandlingDisclosure'
 import { supabase } from '@/lib/supabase'
 
 export function Auth() {
@@ -62,7 +61,12 @@ export function Auth() {
         >
           ログインせずに試す
         </Button>
-        <DataHandlingDisclosure className="mt-4 inline-flex min-h-11 items-center text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]" />
+        <a
+          href="/privacy"
+          className="mt-4 inline-flex min-h-11 items-center text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
+        >
+          プライバシーポリシー
+        </a>
       </div>
     </div>
   )

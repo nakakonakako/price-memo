@@ -54,12 +54,12 @@ describe('DataDeletionDialog', () => {
 
   it('explains what is deleted without internal names and asks before calling the RPC', () => {
     render(
-      <DataDeletionDialog open onClose={vi.fn()} onDataDeleted={vi.fn()} />,
+      <DataDeletionDialog open onClose={vi.fn()} onDataDeleted={vi.fn()} onAccountDeleted={vi.fn()} />,
     )
 
     expect(
       screen.getByText(
-        'フォルダ、価格の記録、買い物メモ、店の名前をすべて削除します。アカウントは残り、そのまま使えます。',
+        '品目、値段の記録、買い物メモ、店の名前を削除します。アカウントは残り、そのまま使えます。',
       ),
     ).toBeTruthy()
     expect(screen.queryByText(/price_folders|price-memo/)).toBeNull()
@@ -77,7 +77,7 @@ describe('DataDeletionDialog', () => {
     let resolveRpc: ((value: { error: null }) => void) | undefined
     rpc.mockImplementation(() => new Promise((resolve) => { resolveRpc = resolve }))
     const onDataDeleted = vi.fn()
-    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} />)
+    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} onAccountDeleted={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'データを削除する' }))
     const confirm = await screen.findByRole('button', { name: '削除する' })
@@ -99,7 +99,7 @@ describe('DataDeletionDialog', () => {
   it('shows an error without resetting state or reporting success', async () => {
     rpc.mockResolvedValue({ error: { message: 'database failure' } })
     const onDataDeleted = vi.fn()
-    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} />)
+    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} onAccountDeleted={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'データを削除する' }))
     fireEvent.click(await screen.findByRole('button', { name: '削除する' }))
@@ -115,7 +115,7 @@ describe('DataDeletionDialog', () => {
     let resolveRpc: ((value: { error: null }) => void) | undefined
     rpc.mockImplementation(() => new Promise((resolve) => { resolveRpc = resolve }))
     const onDataDeleted = vi.fn()
-    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} />)
+    render(<DataDeletionDialog open onClose={vi.fn()} onDataDeleted={onDataDeleted} onAccountDeleted={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'データを削除する' }))
     fireEvent.click(await screen.findByRole('button', { name: '削除する' }))
@@ -126,5 +126,29 @@ describe('DataDeletionDialog', () => {
     expect(invalidateStoresCache).not.toHaveBeenCalled()
     expect(resetCatalogSync).not.toHaveBeenCalled()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('deletes the account only after warning about the other app that shares it', async () => {
+    rpc.mockResolvedValue({ error: null })
+    const onDataDeleted = vi.fn()
+    const onAccountDeleted = vi.fn()
+    render(
+      <DataDeletionDialog
+        open
+        onClose={vi.fn()}
+        onDataDeleted={onDataDeleted}
+        onAccountDeleted={onAccountDeleted}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'アカウントを削除する' }))
+    expect(screen.getByText(/そちらのデータも消えます/)).toBeTruthy()
+    expect(rpc).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(onAccountDeleted).toHaveBeenCalledTimes(1))
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('delete_my_account')
+    expect(onDataDeleted).not.toHaveBeenCalled()
   })
 })

@@ -200,6 +200,7 @@ const respondToRpc = (tables: Tables, name: string, body: unknown): Response => 
       return noContent()
     }
     case 'delete_my_price_memo_data':
+    case 'delete_my_account':
       tables.price_folders = []
       tables.price_records = []
       tables.price_stores = []

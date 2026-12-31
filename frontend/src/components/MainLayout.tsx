@@ -38,7 +38,6 @@ type AccountActions = {
   isDemo: boolean
   userLabel: string
   onLogout: () => void
-  onOpenDataHandling: () => void
   onOpenDeletion: () => void
 }
 
@@ -67,7 +66,6 @@ function AccountMenu({
   isDemo,
   userLabel,
   onLogout,
-  onOpenDataHandling,
   onOpenDeletion,
 }: AccountActions) {
   const [isOpen, setIsOpen] = useState(false)
@@ -118,14 +116,15 @@ function AccountMenu({
               {userLabel}
             </p>
           )}
-          <button
-            type="button"
-            onClick={choose(onOpenDataHandling)}
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noreferrer"
             className={`${itemClass} text-[var(--rm-text-secondary)] hover:bg-[var(--rm-surface-muted)]`}
           >
             <ShieldCheck aria-hidden="true" className="h-4 w-4" />
-            データの取り扱い
-          </button>
+            プライバシーポリシー
+          </a>
           <button
             type="button"
             onClick={choose(onOpenDeletion)}
@@ -155,7 +154,7 @@ export function MainLayout({
   hiddenTabs = [],
   ...account
 }: Props) {
-  const { isDemo, userLabel, onLogout, onOpenDataHandling, onOpenDeletion } = account
+  const { isDemo, userLabel, onLogout, onOpenDeletion } = account
   const visibleTabs = TABS.filter((tab) => !hiddenTabs.includes(tab.id))
   const activeIndex = visibleTabs.findIndex((tab) => tab.id === activeTab)
   const accountItemClass = `mt-1 flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-bold text-[var(--rm-text-secondary)] ${focusRing}`
@@ -222,14 +221,15 @@ export function MainLayout({
               {userLabel}
             </p>
           )}
-          <button
-            type="button"
-            onClick={onOpenDataHandling}
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noreferrer"
             className={`${accountItemClass} hover:bg-[var(--rm-surface-muted)] hover:text-[var(--rm-text-primary)]`}
           >
             <ShieldCheck aria-hidden="true" className="h-5 w-5" />
-            データの取り扱い
-          </button>
+            プライバシーポリシー
+          </a>
           <button
             type="button"
             onClick={onOpenDeletion}
