@@ -54,7 +54,7 @@ export function CatalogRecordRow({
     <div
       className={`flex min-w-0 items-center gap-1 py-2 transition-colors lg:rounded-md lg:pl-2 ${
         focused
-          ? 'bg-[var(--rm-primary-subtle)] shadow-[inset_0_0_0_1.5px_var(--rm-primary)]'
+          ? 'bg-[var(--rm-surface-subtle)] shadow-[inset_0_0_0_1px_var(--rm-primary-border)]'
           : 'bg-[var(--rm-surface)]'
       }`}
     >

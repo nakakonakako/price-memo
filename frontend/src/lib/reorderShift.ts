@@ -17,23 +17,6 @@ export function measureSlots(
   })
 }
 
-/**
- * y の位置に落としたとき、どの行の前に入るか（null は末尾）。
- * scrolled は、測ったあとに一覧が動いた量。
- */
-export function insertBeforeAt(
-  slots: readonly ReorderSlot[],
-  draggedId: string,
-  y: number,
-  scrolled = 0,
-): string | null {
-  const next = slots.find(
-    (slot) =>
-      slot.id !== draggedId && y < slot.top + scrolled + slot.height / 2,
-  )
-  return next?.id ?? null
-}
-
 /** 落とす位置を空けるための、各行の縦の移動量（px） */
 export function reorderShifts(
   slots: readonly ReorderSlot[],
@@ -71,4 +54,52 @@ export function reorderShifts(
   }
   shifts.set(draggedId, draggedShift)
   return shifts
+}
+
+/** 重なりきる少し手前で入れ替える。低いほうの行の高さに対する割合 */
+const SWAP_MARGIN = 0.15
+
+/**
+ * つまんだ行の中心が center にあるとき、どの行の前に入るか（null は末尾）。
+ *
+ * 指やマウスの位置ではなく行の中心を、隣の行の「今見えている」中心と比べる。
+ * 行のどこをつまんでも上下で同じだけ動かせば入れ替わり、入れ替わった直後に
+ * 少し戻しただけでは元に戻らない。
+ * current はいまの入る位置（まだ動かしていなければ undefined）、
+ * scrolled は測ったあとに一覧が動いた量。
+ */
+export function insertBeforeAt(
+  slots: readonly ReorderSlot[],
+  draggedId: string,
+  center: number,
+  current: string | null | undefined,
+  scrolled = 0,
+): string | null {
+  const from = slots.findIndex((slot) => slot.id === draggedId)
+  const others = slots.filter((slot) => slot.id !== draggedId)
+  if (from < 0) return null
+
+  const currentIndex = others.findIndex((slot) => slot.id === current)
+  let index =
+    current === undefined
+      ? from
+      : currentIndex >= 0
+        ? currentIndex
+        : others.length
+
+  const y = center - scrolled
+  const draggedHeight = slots[from].height
+  for (;;) {
+    const shifts = reorderShifts(slots, draggedId, others[index]?.id ?? null)
+    const middle = (slot: ReorderSlot) =>
+      slot.top + (shifts.get(slot.id) ?? 0) + slot.height / 2
+    const margin = (slot: ReorderSlot) =>
+      Math.min(slot.height, draggedHeight) * SWAP_MARGIN
+
+    const above = others[index - 1]
+    const below = others[index]
+    if (above && y < middle(above) + margin(above)) index -= 1
+    else if (below && y > middle(below) - margin(below)) index += 1
+    else return below?.id ?? null
+  }
 }

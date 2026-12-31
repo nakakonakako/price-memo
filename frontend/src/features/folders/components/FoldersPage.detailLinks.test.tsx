@@ -64,6 +64,8 @@ vi.mock('../hooks/useFolders', () => ({
   }),
 }))
 
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
 vi.mock('@/features/records/api/recordsApi', () => ({
   createRecord: vi.fn(),
   deleteRecord: vi.fn(),

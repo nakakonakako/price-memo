@@ -54,13 +54,19 @@ export function TrashDragProvider({ children, onDragEnd }: Props) {
     )
   }, [])
 
-  const resolveInsertBefore = useCallback((y: number): string | null => {
+  const resolveInsertBefore = useCallback((center: number): string | null => {
     const draggedId = payloadRef.current?.id ?? ''
     const slots = slotsRef.current
     const start = slots.find((slot) => slot.id === draggedId)?.top
     const now = itemElsRef.current.get(draggedId)?.getBoundingClientRect().top
     const scrolled = start == null || now == null ? 0 : now - start
-    return insertBeforeAt(slots, draggedId, y, scrolled)
+    return insertBeforeAt(
+      slots,
+      draggedId,
+      center,
+      insertBeforeIdRef.current,
+      scrolled,
+    )
   }, [])
 
   const beginDrag = useCallback(
@@ -80,7 +86,7 @@ export function TrashDragProvider({ children, onDragEnd }: Props) {
   )
 
   const moveDrag = useCallback(
-    (x: number, y: number) => {
+    (x: number, y: number, itemCenterY: number) => {
       const over = isOverTrash(x, y)
       setDragOverTrash(over)
       if (over) {
@@ -92,7 +98,7 @@ export function TrashDragProvider({ children, onDragEnd }: Props) {
         setInsertTarget(undefined)
         return
       }
-      setInsertTarget(resolveInsertBefore(y))
+      setInsertTarget(resolveInsertBefore(itemCenterY))
     },
     [isOverTrash, resolveInsertBefore, setInsertTarget],
   )
