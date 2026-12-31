@@ -18,6 +18,7 @@ type Props = {
   rows: PriceSummaryRow[]
   selectedKey: string | null
   onSelect: (key: string | null) => void
+  className?: string
 }
 
 /** 店別・品目別の件数と平均と最安。行を選ぶと、隣の表示を絞り込む */
@@ -28,13 +29,14 @@ export function PriceSummaryTable({
   rows,
   selectedKey,
   onSelect,
+  className = '',
 }: Props) {
   const toggle = (key: string) => onSelect(selectedKey === key ? null : key)
 
   return (
     <section
       aria-label={title}
-      className="rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-3 sm:p-4"
+      className={`rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-3 sm:p-4 ${className}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h3 className="font-bold">{title}</h3>

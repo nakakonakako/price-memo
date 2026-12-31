@@ -970,7 +970,7 @@ export function ShoppingMemoPage({
             </MemoMobileReorderProvider>
           </>
         ) : (
-          <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-0.5 py-0.5">
+          <div className="rm-scrollbar-stable -ml-2 -mr-4 min-h-0 flex-1 overflow-y-auto px-0.5 py-0.5">
             {memoList}
           </div>
         )}
@@ -980,7 +980,8 @@ export function ShoppingMemoPage({
           <section
             ref={setDetailContainer}
             aria-label="値段の比較"
-            className="h-full overflow-y-auto"
+            // バーの場所は右の余白にはみ出させ、枠の右端をそろえる
+            className="rm-scrollbar-stable -mr-3 h-full overflow-y-auto"
           />
           <MemoTrashZone />
         </div>

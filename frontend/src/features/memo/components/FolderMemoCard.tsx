@@ -769,6 +769,9 @@ export function FolderMemoCard({
   )
 }
 
+/** 店頭で見るのは最近の動きだけでよい。長い推移はフォルダで見る */
+const MEMO_CHART_LIMIT = 10
+
 /**
  * 比べた値段の元になった記録と、その推移。広い画面では、比較欄の右に記録、
  * 下の残りいっぱいにグラフを置く。グラフと記録は選択を共有する。
@@ -798,6 +801,8 @@ function MemoRecords({
     [records],
   )
 
+  const recent = useMemo(() => sorted.slice(0, MEMO_CHART_LIMIT), [sorted])
+
   return (
     <>
       {/* 高さは比較欄に合わせ、入りきらない記録はこの中でスクロールする */}
@@ -813,7 +818,7 @@ function MemoRecords({
         </h3>
         <ul
           ref={listRef}
-          className="-mx-2 mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] 2xl:overflow-y-auto"
+          className="rm-scrollbar-stable -mx-2 mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] 2xl:-mr-4 2xl:overflow-y-auto"
         >
           {sorted.map((record) => {
             const value = trialDisplayValue(
@@ -865,10 +870,14 @@ function MemoRecords({
           >
             <FolderTrendPanel
               folderId={folderId}
-              records={records}
+              records={recent}
               selection={selection}
-              detailClassName="2xl:hidden"
-              chartOnly
+              note={
+                records.length > recent.length
+                  ? `直近${recent.length}件`
+                  : undefined
+              }
+              layout="memo"
             />
           </Suspense>
         </div>
