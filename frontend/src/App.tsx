@@ -88,13 +88,19 @@ function AuthenticatedApp({
     setTab(next)
     setVisited((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
   }
+  const memoScrollRef = useRef(0)
   const requestFolderDetail = (folderId: string) => {
+    memoScrollRef.current = window.scrollY
     folderDetailRequestSeq.current += 1
     setFolderDetailRequest({
       id: folderDetailRequestSeq.current,
       folderId,
     })
     changeTab('folders')
+  }
+  const returnToMemo = () => {
+    changeTab('memo')
+    requestAnimationFrame(() => window.scrollTo(0, memoScrollRef.current))
   }
   const handleFolderDetailRequestHandled = useCallback((requestId: number) => {
     setFolderDetailRequest((current) =>
@@ -159,6 +165,7 @@ function AuthenticatedApp({
               active={activeTab === 'folders'}
               folderDetailRequest={folderDetailRequest}
               onFolderDetailRequestHandled={handleFolderDetailRequestHandled}
+              onBackToMemo={returnToMemo}
             />
           </Suspense>
         </TabPanel>

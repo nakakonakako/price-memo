@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { useBackToClose } from '@/hooks/useBackToClose'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useVisualViewportOverlay } from '@/hooks/useVisualViewportOverlay'
@@ -30,6 +31,7 @@ export function DialogShell({
   const isMobile = useMediaQuery('(max-width: 1023px)')
   const overlayRef = useRef<HTMLDivElement>(null)
 
+  useBackToClose(open, onClose)
   useBodyScrollLock(open, { touchGuard: !isMobile })
   useVisualViewportOverlay(overlayRef, open && !isMobile)
 
