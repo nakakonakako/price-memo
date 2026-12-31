@@ -17,6 +17,8 @@ import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { IconButton } from '@/components/ui/IconButton'
 import { LoadError } from '@/components/ui/LoadError'
 import { LoadingMessage } from '@/components/ui/LoadingMessage'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { SelectableList } from '@/components/ui/SelectableList'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { matchesSearchQuery } from '@/lib/kanaSearch'
 import {
@@ -75,6 +77,16 @@ const FolderTrendPanel = lazy(() =>
 
 type CatalogView = 'folder' | 'store'
 type CatalogSort = 'added' | 'name'
+
+const VIEW_OPTIONS = [
+  { value: 'folder', label: '品目ごと' },
+  { value: 'store', label: '店ごと' },
+] as const
+
+const SORT_OPTIONS = [
+  { value: 'added', label: '新しい順' },
+  { value: 'name', label: '名前順' },
+] as const
 
 const nameCollator = new Intl.Collator('ja', {
   numeric: true,
@@ -823,43 +835,23 @@ export function FoldersPage({
   const listSection = (
     <section
       aria-label={`${noun}の一覧`}
-      className="rm-card flex min-h-0 min-w-0 flex-col gap-3 p-3 sm:p-4"
+      className="rm-card flex min-h-0 min-w-0 flex-col rounded-[var(--rm-radius-panel)] gap-3 p-3 sm:p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">フォルダ</h2>
         {addCatalogButton}
       </div>
-      <div
-        role="group"
-        aria-label="一覧の切り替え"
-        className="grid grid-cols-2 rounded-md bg-[var(--rm-surface-muted)] p-1"
-      >
-        {(
-          [
-            ['folder', '品目ごと'],
-            ['store', '店ごと'],
-          ] as const
-        ).map(([view, label]) => (
-          <button
-            key={view}
-            type="button"
-            aria-pressed={catalogView === view}
-            onClick={() => {
-              setCatalogView(view)
-              setCatalogQuery('')
-              setRecordsError(null)
-            }}
-            className={`min-h-10 rounded text-sm font-bold focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)] lg:min-h-8 ${
-              catalogView === view
-                ? 'bg-[var(--rm-surface)] text-[var(--rm-primary)]'
-                : 'text-[var(--rm-text-secondary)] hover:text-[var(--rm-text-primary)]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2">
+      <SegmentedControl
+        label="一覧の切り替え"
+        options={VIEW_OPTIONS}
+        value={catalogView}
+        onChange={(view) => {
+          setCatalogView(view)
+          setCatalogQuery('')
+          setRecordsError(null)
+        }}
+      />
+      <div className="flex gap-2 lg:flex-col">
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden="true"
@@ -878,15 +870,14 @@ export function FoldersPage({
             className="rm-field w-full py-2 pl-8 pr-2 text-sm"
           />
         </div>
-        <select
-          aria-label="並び順"
+        <SegmentedControl
+          label="並び順"
+          options={SORT_OPTIONS}
           value={catalogSort}
-          onChange={(e) => setCatalogSort(e.target.value as CatalogSort)}
-          className="rm-field shrink-0 px-2 py-2 text-sm"
-        >
-          <option value="added">新しい順</option>
-          <option value="name">名前順</option>
-        </select>
+          onChange={setCatalogSort}
+          size="sm"
+          className="shrink-0 lg:self-end"
+        />
       </div>
 
       {listError && listLength > 0 && <ErrorMessage>{listError}</ErrorMessage>}
@@ -916,39 +907,50 @@ export function FoldersPage({
           一致する{noun}がありません。
         </p>
       ) : (
-        <ul className="-mx-3 min-h-0 flex-1 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] sm:-mx-4 lg:overflow-y-auto">
-          {isFolderView
-            ? visibleFolders.map((folder) => (
-                <CatalogListRow
-                  key={folder.id}
-                  id={folder.id}
-                  name={folder.name}
-                  count={getRecordCount(folder.id)}
-                  selected={isLargeScreen && detailFolder?.id === folder.id}
-                  onOpen={openFolderDetail}
-                  onSwipeDelete={
-                    isLargeScreen
-                      ? undefined
-                      : () => setDeleteConfirmFolderId(folder.id)
-                  }
-                />
-              ))
-            : visibleStores.map((store) => (
-                <CatalogListRow
-                  key={store.id}
-                  id={store.id}
-                  name={store.name}
-                  count={getStoreRecordCount(store.name)}
-                  selected={isLargeScreen && detailStore?.id === store.id}
-                  onOpen={openStoreDetail}
-                  onSwipeDelete={
-                    isLargeScreen
-                      ? undefined
-                      : () => setDeleteConfirmStoreId(store.id)
-                  }
-                />
-              ))}
-        </ul>
+        <div className="min-h-0 flex-1 lg:-mx-2 lg:overflow-y-auto">
+          <SelectableList
+            // 品目と店を切り替えたときは、別の一覧として始める
+            key={catalogView}
+            selectedId={
+              isLargeScreen
+                ? (detailFolder?.id ?? detailStore?.id ?? null)
+                : null
+            }
+            className="space-y-1"
+          >
+            {isFolderView
+              ? visibleFolders.map((folder) => (
+                  <CatalogListRow
+                    key={folder.id}
+                    id={folder.id}
+                    name={folder.name}
+                    count={getRecordCount(folder.id)}
+                    selected={isLargeScreen && detailFolder?.id === folder.id}
+                    onOpen={openFolderDetail}
+                    onSwipeDelete={
+                      isLargeScreen
+                        ? undefined
+                        : () => setDeleteConfirmFolderId(folder.id)
+                    }
+                  />
+                ))
+              : visibleStores.map((store) => (
+                  <CatalogListRow
+                    key={store.id}
+                    id={store.id}
+                    name={store.name}
+                    count={getStoreRecordCount(store.name)}
+                    selected={isLargeScreen && detailStore?.id === store.id}
+                    onOpen={openStoreDetail}
+                    onSwipeDelete={
+                      isLargeScreen
+                        ? undefined
+                        : () => setDeleteConfirmStoreId(store.id)
+                    }
+                  />
+                ))}
+          </SelectableList>
+        </div>
       )}
     </section>
   )
@@ -956,7 +958,7 @@ export function FoldersPage({
   const detailSection = detailName != null && (
     <section
       aria-label={`${detailName}の記録`}
-      className="rm-card rm-scrollbar-stable min-h-0 min-w-0 space-y-4 p-3 sm:p-4 lg:overflow-y-auto lg:p-5"
+      className="rm-card rm-scrollbar-stable min-h-0 rounded-[var(--rm-radius-panel)] min-w-0 space-y-4 p-3 sm:p-4 lg:overflow-y-auto lg:p-5"
     >
       {!isLargeScreen && (
         <Button variant="secondary" onClick={closeCatalogDetail}>

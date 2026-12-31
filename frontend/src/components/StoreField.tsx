@@ -60,6 +60,7 @@ export function StoreField({
   const [registering, setRegistering] = useState(false)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   const candidateStores = useMemo((): PriceStore[] | null => {
     if (candidateNames == null) return null
@@ -150,8 +151,10 @@ export function StoreField({
     e.stopPropagation()
     setQuery('')
     onChange('')
-    setOpen(false)
     setFieldError(null)
+    // 消したらすぐ選び直せるよう、候補を開いて入力欄に戻す
+    setOpen(true)
+    inputRef.current?.focus()
   }
 
   const registerNew = async () => {
@@ -194,6 +197,7 @@ export function StoreField({
     <div ref={rootRef} className="relative">
       <div className={useClearInset ? clearInsetWrapClass : 'relative'}>
         <input
+          ref={inputRef}
           type="text"
           value={displayedQuery}
           onChange={(e) => {
@@ -202,6 +206,8 @@ export function StoreField({
             if (!e.target.value.trim()) onChange('')
           }}
           onFocus={() => setOpen(true)}
+          // 選んだ直後は入力欄に残ったままなので、押し直しでも開く
+          onClick={() => setOpen(true)}
           onKeyDown={(e) => {
             if (e.key === 'Escape' && open) {
               // 候補だけを閉じ、開いているダイアログは残す

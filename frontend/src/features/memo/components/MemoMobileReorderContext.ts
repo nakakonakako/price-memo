@@ -7,7 +7,8 @@ export type MemoReorderGesturePhase =
 
 export type MobileReorderContextValue = {
   registerItem: (id: string, el: HTMLElement | null) => void
-  insertBeforeId: string | null | undefined
+  /** 落とす位置を空けるための、その行の縦の移動量（px） */
+  shiftOf: (id: string) => number
   activeId: string | null
   dragging: boolean
   /** All list rows use compact chrome while any row is dragged */

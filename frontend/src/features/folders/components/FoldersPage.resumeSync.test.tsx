@@ -231,10 +231,12 @@ describe('FoldersPage resume sync', () => {
     render(<FoldersPage active />)
     await waitFor(() => expect(listFolders).toHaveBeenCalled())
 
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'name' },
-    })
-    expect(screen.getByRole('combobox').value).toBe('name')
+    const isSortedByName = () =>
+      screen
+        .getByRole('button', { name: '名前順' })
+        .getAttribute('aria-pressed') === 'true'
+    fireEvent.click(screen.getByRole('button', { name: '名前順' }))
+    expect(isSortedByName()).toBe(true)
 
     // 全件取得の失敗で、開いているフォルダの古い応答も破棄される
     let releaseStaleFolder: () => void = () => {}
@@ -281,6 +283,6 @@ describe('FoldersPage resume sync', () => {
     expect(screen.queryByText('stale-folder-marker')).toBeNull()
     expect(screen.getByText(/fresh-folder-marker/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '一覧へ戻る' }))
-    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('name')
+    expect(isSortedByName()).toBe(true)
   })
 })

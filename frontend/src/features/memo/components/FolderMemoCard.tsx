@@ -8,13 +8,13 @@ import {
   type MouseEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronRight, Folder, GripVertical, X } from 'lucide-react'
+import { ChartLine, ChevronRight, GripVertical, X } from 'lucide-react'
 import { DraggableCatalogItem } from '@/components/catalog/DraggableCatalogItem'
+import { useTrashDragOptional } from '@/components/trash/TrashDragContext'
 import { useMobileReorderOptional } from './MemoMobileReorderContext'
 import {
   MemoMobileReorderA11yControls,
   MemoMobileReorderGestureRoot,
-  MemoMobileReorderInsertMarker,
   MemoMobileReorderItemRegistrar,
 } from './MemoMobileReorder'
 import { DateInput } from '@/components/DateInput'
@@ -104,11 +104,21 @@ export function FolderMemoCard({
   const listItemRef = useRef<HTMLElement | null>(null)
   const [listItemEl, setListItemEl] = useState<HTMLElement | null>(null)
   const mobileReorder = useMobileReorderOptional()
+  const trashDrag = useTrashDragOptional()
+  const registerDragItem = trashDrag?.registerItem
+  const isReordering = (mobileReorder?.dragging || trashDrag?.dragging) ?? false
+  const shift =
+    mobileReorder?.shiftOf(folderId) || trashDrag?.shiftOf(folderId) || 0
   const isReorderLifted =
     mobileReorderEnabled && mobileReorder?.activeId === folderId
   const compactListDisplay =
     mobileReorderEnabled && (mobileReorder?.compactListDisplay ?? false)
   const displayName = folderName
+
+  useEffect(() => {
+    registerDragItem?.(folderId, listItemEl)
+    return () => registerDragItem?.(folderId, null)
+  }, [folderId, listItemEl, registerDragItem])
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState('')
   const [unitChoice, setUnitChoice] = useState<PriceUnit | null>(null)
@@ -309,19 +319,27 @@ export function FolderMemoCard({
   )
 
   const actions = (onOpenFolder || onRemoveFromMemo) && (
-    <div
-      className={`flex flex-wrap gap-2 ${isSplit ? '' : 'border-t border-[var(--rm-border-subtle)] pt-3'}`}
-    >
+    <div className="ml-auto flex shrink-0 gap-2">
       {onOpenFolder && (
-        <Button variant="secondary" onClick={onOpenFolder}>
-          <Folder aria-hidden="true" className="h-4 w-4" />
-          記録とグラフを見る
+        <Button
+          variant="secondary"
+          onClick={onOpenFolder}
+          className="px-3 text-sm"
+          title="フォルダで記録とグラフを見る"
+        >
+          <ChartLine aria-hidden="true" className="h-4 w-4" />
+          履歴
         </Button>
       )}
       {onRemoveFromMemo && (
-        <Button variant="secondary" onClick={onRemoveFromMemo}>
+        <Button
+          variant="danger"
+          onClick={onRemoveFromMemo}
+          className="border border-[var(--rm-danger-border)] text-sm"
+          title="メモから外す（記録は残ります）"
+        >
           <X aria-hidden="true" className="h-4 w-4" />
-          メモから外す
+          外す
         </Button>
       )}
     </div>
@@ -333,6 +351,7 @@ export function FolderMemoCard({
       className={`space-y-3 ${isSplit ? '' : 'border-t border-[var(--rm-border-subtle)] px-3 py-3'} ${compactListDisplay ? 'hidden' : ''}`}
       onClick={(e) => e.stopPropagation()}
     >
+      {!isSplit && actions && <div className="flex">{actions}</div>}
       <label className="block min-w-0 space-y-1">
         <span className="text-sm text-[var(--rm-text-secondary)]">
           比べる店
@@ -500,7 +519,6 @@ export function FolderMemoCard({
           {savedMsg}
         </p>
       )}
-      {!isSplit && actions}
     </form>
   )
 
@@ -511,200 +529,223 @@ export function FolderMemoCard({
   }
 
   return (
-    <li className="list-none" ref={setLiRef}>
-      {mobileReorderEnabled && (
-        <>
-          <MemoMobileReorderInsertMarker folderId={folderId} />
-          <MemoMobileReorderItemRegistrar
-            folderId={folderId}
-            rootRef={listItemEl}
-          />
-        </>
-      )}
-      {isReorderLifted && (
-        <div
-          aria-hidden
-          className="border-2 border-dashed border-[var(--rm-border)] bg-[var(--rm-surface-muted)]"
-          style={
-            mobileReorder?.activePlaceholderHeight != null
-              ? { height: mobileReorder.activePlaceholderHeight }
-              : { minHeight: '4.5rem' }
-          }
-        />
-      )}
-      <div className="relative flex min-w-0 items-start gap-0.5">
-        <MemoMobileReorderGestureRoot
-          folderId={folderId}
-          cardRootRef={listItemRef}
-        >
+    <li
+      className="list-none"
+      ref={setLiRef}
+      data-selected={isSplit && selected}
+    >
+      {/* 位置を測る li は動かさず、中身だけを落とす位置に合わせてずらす */}
+      <div
+        className={
+          isReordering ? 'transition-transform duration-200 ease-out' : ''
+        }
+        style={
+          shift === 0 ? undefined : { transform: `translateY(${shift}px)` }
+        }
+        data-reorder-shift={shift === 0 ? undefined : shift}
+      >
+        {mobileReorderEnabled && (
+          <>
+            <MemoMobileReorderItemRegistrar
+              folderId={folderId}
+              rootRef={listItemEl}
+            />
+          </>
+        )}
+        {isReorderLifted && (
           <div
-            className={`min-w-0 flex-1 ${
-              isReorderLifted ? 'absolute inset-x-0 top-0 opacity-0' : ''
-            }`}
-            aria-hidden={isReorderLifted ? true : undefined}
+            aria-hidden
+            className="rounded-lg border-2 border-dashed border-[var(--rm-primary-border)] bg-[var(--rm-surface-subtle)]"
+            style={
+              mobileReorder?.activePlaceholderHeight != null
+                ? { height: mobileReorder.activePlaceholderHeight }
+                : { minHeight: '4.5rem' }
+            }
+          />
+        )}
+        <div className="relative flex min-w-0 items-start gap-0.5">
+          <MemoMobileReorderGestureRoot
+            folderId={folderId}
+            cardRootRef={listItemRef}
           >
-            <DraggableCatalogItem
-              dragEnabled={dragEnabled}
-              payload={{ kind: 'memo-folder', id: folderId }}
-              onClick={isMobile ? undefined : handleOpen}
-              onDelete={() => onRemoveFromMemo?.()}
-              className={`overflow-hidden transition-colors ${
-                isSplit && selected
-                  ? 'bg-[var(--rm-primary-subtle)]'
-                  : `bg-[var(--rm-surface)] ${isMobile ? '' : 'cursor-pointer hover:bg-[var(--rm-surface-subtle)]'}`
-              } ${compactListDisplay ? 'select-none' : ''}`}
+            <div
+              className={`min-w-0 flex-1 ${
+                isReorderLifted ? 'absolute inset-x-0 top-0 opacity-0' : ''
+              }`}
+              aria-hidden={isReorderLifted ? true : undefined}
             >
-              <div className="px-2 py-2.5 lg:px-3">
-                {isMobile ? (
-                  <div className="space-y-2">
-                    <div className="relative flex min-w-0 items-center gap-1">
+              <DraggableCatalogItem
+                dragEnabled={dragEnabled}
+                payload={{ kind: 'memo-folder', id: folderId }}
+                onClick={isMobile ? undefined : handleOpen}
+                onDelete={() => onRemoveFromMemo?.()}
+                className={`overflow-hidden rounded-lg transition-colors ${
+                  isMobile
+                    ? 'bg-[var(--rm-surface-subtle)]'
+                    : isSplit && selected
+                      ? // 選択中の色は一覧の側で滑らせる。ドラッグ中だけ行に付ける
+                        isReordering
+                        ? 'bg-[var(--rm-primary-subtle)]'
+                        : 'cursor-pointer'
+                      : 'cursor-pointer hover:bg-[var(--rm-surface-muted)]'
+                } ${compactListDisplay ? 'select-none' : ''}`}
+              >
+                <div className="px-2 py-2.5 lg:px-3">
+                  {isMobile ? (
+                    <div className="space-y-2">
+                      <div className="relative flex min-w-0 items-center gap-1">
+                        <GripVertical
+                          aria-hidden="true"
+                          className="h-5 w-5 shrink-0 text-[var(--rm-text-muted)]"
+                        />
+                        <div
+                          data-memo-card-toggle
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isOpen}
+                          className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
+                          onClick={handleOpen}
+                          onKeyDown={handleOpenKeyDown}
+                        >
+                          <p
+                            data-memo-compact-title
+                            className="min-w-0 flex-1 truncate text-left text-base font-bold text-[var(--rm-text-primary)]"
+                          >
+                            {displayName}
+                          </p>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={`h-5 w-5 shrink-0 text-[var(--rm-text-muted)] transition-transform ${
+                              isOpen && !compactListDisplay ? 'rotate-90' : ''
+                            }`}
+                          />
+                        </div>
+                        {mobileReorderEnabled && (
+                          <MemoMobileReorderA11yControls
+                            folderId={folderId}
+                            folderName={displayName}
+                            index={mobileReorderIndex}
+                            total={mobileReorderTotal}
+                          />
+                        )}
+                      </div>
+
+                      {activeStats ? (
+                        <div
+                          data-memo-card-toggle
+                          className={`cursor-pointer text-center ${compactListDisplay ? 'hidden' : ''}`}
+                          onClick={handleOpen}
+                        >
+                          <MemoStatsGrid
+                            activeStats={activeStats}
+                            showStatDiffs={showStatDiffs}
+                            trialValue={trialValue}
+                          />
+                          {!isOpen &&
+                            (compareStore.trim() || activeStats.latestDate) && (
+                              <div
+                                className={`mt-0.5 text-xs text-[var(--rm-text-muted)] ${MOBILE_MEMO_STATS_GRID_CLASS}`}
+                              >
+                                <p className="col-span-2 truncate pl-6 text-left">
+                                  {activeStats.valueLabel}
+                                  {compareStore.trim() && (
+                                    <span className="ml-2">
+                                      {compareStore.trim()}
+                                    </span>
+                                  )}
+                                </p>
+                                <p className="text-center">
+                                  {activeStats.latestDate}
+                                </p>
+                              </div>
+                            )}
+                        </div>
+                      ) : (
+                        <p
+                          className={`pl-6 text-sm text-[var(--rm-text-muted)] ${compactListDisplay ? 'hidden' : ''}`}
+                        >
+                          {noStatsMessage}
+                        </p>
+                      )}
+                      {isOpen && !compactListDisplay && unitToggle}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
                       <GripVertical
                         aria-hidden="true"
-                        className="h-5 w-5 shrink-0 text-[var(--rm-text-muted)]"
+                        className="h-4 w-4 shrink-0 cursor-grab text-[var(--rm-text-muted)]"
                       />
                       <div
-                        data-memo-card-toggle
                         role="button"
                         tabIndex={0}
                         aria-expanded={isOpen}
-                        className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
-                        onClick={handleOpen}
                         onKeyDown={handleOpenKeyDown}
+                        className="min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
                       >
-                        <p
-                          data-memo-compact-title
-                          className="min-w-0 flex-1 truncate text-left text-base font-bold text-[var(--rm-text-primary)]"
-                        >
+                        <p className="truncate font-bold text-[var(--rm-text-primary)]">
                           {displayName}
                         </p>
-                        <ChevronRight
-                          aria-hidden="true"
-                          className={`h-5 w-5 shrink-0 text-[var(--rm-text-muted)] transition-transform ${
-                            isOpen && !compactListDisplay ? 'rotate-90' : ''
-                          }`}
-                        />
+                        {(isSplit || !isOpen) && activeStats && (
+                          <div className="flex gap-3 text-xs text-[var(--rm-text-muted)]">
+                            <span className="rm-amount">
+                              {activeStats.latestDate}
+                            </span>
+                            <span>{activeStats.valueLabel}</span>
+                            {compareStore.trim() && (
+                              <p className="truncate">{compareStore.trim()}</p>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      {mobileReorderEnabled && (
-                        <MemoMobileReorderA11yControls
-                          folderId={folderId}
-                          folderName={displayName}
-                          index={mobileReorderIndex}
-                          total={mobileReorderTotal}
-                        />
-                      )}
-                    </div>
-
-                    {activeStats ? (
-                      <div
-                        data-memo-card-toggle
-                        className={`cursor-pointer text-center ${compactListDisplay ? 'hidden' : ''}`}
-                        onClick={handleOpen}
-                      >
+                      {activeStats ? (
                         <MemoStatsGrid
                           activeStats={activeStats}
-                          showStatDiffs={showStatDiffs}
+                          showStatDiffs={showStatDiffs && !isSplit}
                           trialValue={trialValue}
+                          desktop
                         />
-                        {!isOpen &&
-                          (compareStore.trim() || activeStats.latestDate) && (
-                            <div
-                              className={`mt-0.5 text-xs text-[var(--rm-text-muted)] ${MOBILE_MEMO_STATS_GRID_CLASS}`}
-                            >
-                              <p className="col-span-2 truncate pl-6 text-left">
-                                {activeStats.valueLabel}
-                                {compareStore.trim() && (
-                                  <span className="ml-2">
-                                    {compareStore.trim()}
-                                  </span>
-                                )}
-                              </p>
-                              <p className="text-center">
-                                {activeStats.latestDate}
-                              </p>
-                            </div>
-                          )}
-                      </div>
-                    ) : (
-                      <p
-                        className={`pl-6 text-sm text-[var(--rm-text-muted)] ${compactListDisplay ? 'hidden' : ''}`}
-                      >
-                        {noStatsMessage}
-                      </p>
-                    )}
-                    {isOpen && !compactListDisplay && unitToggle}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <GripVertical
-                      aria-hidden="true"
-                      className="h-4 w-4 shrink-0 cursor-grab text-[var(--rm-text-muted)]"
-                    />
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={isOpen}
-                      onKeyDown={handleOpenKeyDown}
-                      className="min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
-                    >
-                      <p className="truncate font-bold text-[var(--rm-text-primary)]">
-                        {displayName}
-                      </p>
-                      {(isSplit || !isOpen) && activeStats && (
-                        <div className="flex gap-3 text-xs text-[var(--rm-text-muted)]">
-                          <span className="rm-amount">
-                            {activeStats.latestDate}
-                          </span>
-                          <span>{activeStats.valueLabel}</span>
-                          {compareStore.trim() && (
-                            <p className="truncate">{compareStore.trim()}</p>
-                          )}
-                        </div>
+                      ) : (
+                        <p className="shrink-0 text-sm text-[var(--rm-text-muted)]">
+                          {noStatsMessage}
+                        </p>
                       )}
                     </div>
-                    {activeStats ? (
-                      <MemoStatsGrid
-                        activeStats={activeStats}
-                        showStatDiffs={showStatDiffs && !isSplit}
-                        trialValue={trialValue}
-                        desktop
-                      />
-                    ) : (
-                      <p className="shrink-0 text-sm text-[var(--rm-text-muted)]">
-                        {noStatsMessage}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
 
-              {!isSplit && isOpen && compareForm}
-            </DraggableCatalogItem>
-          </div>
-        </MemoMobileReorderGestureRoot>
+                {!isSplit && isOpen && compareForm}
+              </DraggableCatalogItem>
+            </div>
+          </MemoMobileReorderGestureRoot>
+        </div>
       </div>
       {/* 右の枠での操作が行のドラッグにならないよう、ドラッグの部品の外から出す */}
       {isSplit &&
         selected &&
         detailContainer != null &&
         createPortal(
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
-              {displayName}
-            </h2>
-            {activeStats && (
-              <MemoStatsGrid
-                activeStats={activeStats}
-                showStatDiffs={showStatDiffs}
-                trialValue={trialValue}
-              />
-            )}
-            {unitToggle}
-            {compareForm}
+          <div className="grid gap-x-8 gap-y-5 2xl:grid-cols-2">
+            <div className="min-w-0 space-y-4">
+              <div className="flex flex-wrap items-start gap-2">
+                <h2 className="min-w-0 pt-1 text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
+                  {displayName}
+                </h2>
+                {actions}
+              </div>
+              {activeStats && (
+                <MemoStatsGrid
+                  activeStats={activeStats}
+                  showStatDiffs={showStatDiffs}
+                  trialValue={trialValue}
+                />
+              )}
+              {unitToggle}
+              {compareForm}
+            </div>
             <RecentRecords
               records={statsRecords.filter((r) => r.unit === activeStats?.unit)}
               valueLabel={activeStats?.valueLabel ?? ''}
             />
-            {actions}
           </div>,
           detailContainer,
         )}
@@ -725,7 +766,7 @@ function RecentRecords({
     .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
     .slice(0, RECENT_RECORD_LIMIT)
   return (
-    <section>
+    <section className="min-w-0">
       <h3 className="text-sm font-bold text-[var(--rm-text-secondary)]">
         最近の記録
         <span className="ml-2 font-normal">{valueLabel}</span>
@@ -779,7 +820,7 @@ function MemoStatsGrid({
   desktop?: boolean
 }) {
   const gridClass = desktop
-    ? 'grid w-36 shrink-0 grid-cols-2 gap-x-2 text-right xl:w-72 xl:grid-cols-3'
+    ? 'grid w-36 shrink-0 grid-cols-2 gap-x-2 text-right xl:w-60 xl:grid-cols-3'
     : MOBILE_MEMO_STATS_GRID_CLASS
   return (
     <div className={desktop ? 'shrink-0' : 'min-w-0 text-center'}>

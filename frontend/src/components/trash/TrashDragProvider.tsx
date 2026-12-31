@@ -1,23 +1,13 @@
-import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DragEndResult, TrashDragPayload } from './types'
 import { Trash2 } from 'lucide-react'
+import {
+  insertBeforeAt,
+  measureSlots,
+  reorderShifts,
+  type ReorderSlot,
+} from '@/lib/reorderShift'
 import { TrashDragContext, useTrashDrag } from './TrashDragContext'
-
-type ItemRect = {
-  id: string
-  top: number
-  bottom: number
-  left: number
-  right: number
-  midX: number
-  midY: number
-}
 
 function listKey(kind: TrashDragPayload['kind'], scope?: string) {
   return scope ? `${kind}:${scope}` : kind
@@ -32,20 +22,16 @@ type Props = {
   onDragEnd: (result: DragEndResult) => void | Promise<void>
 }
 
-export function TrashDragProvider({
-  children,
-  onDragEnd,
-}: Props) {
+export function TrashDragProvider({ children, onDragEnd }: Props) {
   const trashRef = useRef<HTMLDivElement>(null)
   const payloadRef = useRef<TrashDragPayload | null>(null)
   const itemElsRef = useRef(new Map<string, HTMLElement>())
   const listsRef = useRef(new Map<string, string[]>())
+  const slotsRef = useRef<ReorderSlot[]>([])
 
   const [dragging, setDragging] = useState(false)
   const [dragOverTrash, setDragOverTrash] = useState(false)
-  const [insertBeforeId, setInsertBeforeId] = useState<
-    string | null | undefined
-  >(undefined)
+  const [shifts, setShifts] = useState<ReadonlyMap<string, number>>(new Map())
   const insertBeforeIdRef = useRef<string | null | undefined>(undefined)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [activeKind, setActiveKind] = useState<TrashDragPayload['kind'] | null>(
@@ -54,61 +40,36 @@ export function TrashDragProvider({
 
   const setInsertTarget = useCallback((next: string | null | undefined) => {
     insertBeforeIdRef.current = next
-    setInsertBeforeId(next)
+    setShifts(
+      reorderShifts(slotsRef.current, payloadRef.current?.id ?? '', next),
+    )
   }, [])
 
-  const isOverTrash = useCallback(
-    (x: number, y: number) => {
-      const el = trashRef.current
-      if (!el) return false
-      const rect = el.getBoundingClientRect()
-      return (
-        x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
-      )
-    },
-    [],
-  )
-
-  const collectRects = useCallback((ids: string[]): ItemRect[] => {
-    const rects: ItemRect[] = []
-    for (const id of ids) {
-      if (id === payloadRef.current?.id) continue
-      const el = itemElsRef.current.get(id)
-      if (!el) continue
-      const r = el.getBoundingClientRect()
-      if (r.height === 0) continue
-      rects.push({
-        id,
-        top: r.top,
-        bottom: r.bottom,
-        left: r.left,
-        right: r.right,
-        midX: r.left + r.width / 2,
-        midY: r.top + r.height / 2,
-      })
-    }
-    return rects
+  const isOverTrash = useCallback((x: number, y: number) => {
+    const el = trashRef.current
+    if (!el) return false
+    const rect = el.getBoundingClientRect()
+    return (
+      x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+    )
   }, [])
 
-  const resolveInsertBefore = useCallback(
-    (y: number): string | null | undefined => {
-      const payload = payloadRef.current
-      if (!payload) return undefined
-      const ids = listsRef.current.get(keyForPayload(payload))
-      if (!ids) return undefined
-      const rects = collectRects(ids)
-      if (rects.length === 0) return null
-      for (const r of rects) {
-        if (y < r.midY) return r.id
-      }
-      return null
-    },
-    [collectRects],
-  )
+  const resolveInsertBefore = useCallback((y: number): string | null => {
+    const draggedId = payloadRef.current?.id ?? ''
+    const slots = slotsRef.current
+    const start = slots.find((slot) => slot.id === draggedId)?.top
+    const now = itemElsRef.current.get(draggedId)?.getBoundingClientRect().top
+    const scrolled = start == null || now == null ? 0 : now - start
+    return insertBeforeAt(slots, draggedId, y, scrolled)
+  }, [])
 
   const beginDrag = useCallback(
     (payload: TrashDragPayload) => {
       payloadRef.current = payload
+      slotsRef.current = measureSlots(
+        listsRef.current.get(keyForPayload(payload)) ?? [],
+        itemElsRef.current,
+      )
       setActiveId(payload.id)
       setActiveKind(payload.kind)
       setDragging(true)
@@ -184,11 +145,13 @@ export function TrashDragProvider({
     [],
   )
 
+  const shiftOf = useCallback((id: string) => shifts.get(id) ?? 0, [shifts])
+
   const value = useMemo(
     () => ({
       dragging,
       dragOverTrash,
-      insertBeforeId,
+      shiftOf,
       activeId,
       activeKind,
       trashRef,
@@ -202,7 +165,7 @@ export function TrashDragProvider({
     [
       dragging,
       dragOverTrash,
-      insertBeforeId,
+      shiftOf,
       activeId,
       activeKind,
       trashRef,
