@@ -89,3 +89,13 @@ export function mergeUnitOptions(
   for (const p of UNIT_PRESETS) push(p.value)
   return result
 }
+
+/** 使われている単位を、件数の多い順に返す。同じ件数なら先に出てくるものから */
+export function unitsByUse(records: Iterable<{ unit: PriceUnit }>): PriceUnit[] {
+  const counts = new Map<PriceUnit, number>()
+  for (const { unit } of records) {
+    const value = unit.trim()
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([unit]) => unit)
+}
