@@ -183,6 +183,8 @@ export function FoldersPage({
   /** グラフの点と記録の行で共有する選択 */
   const [focusedRecordId, setFocusedRecordId] = useState<string | null>(null)
   const recordListRef = useRef<HTMLUListElement>(null)
+  /** 追加・変更した直後の記録。グラフと一覧の両方で見せる */
+  const [changedRecord, setChangedRecord] = useState<PriceRecord | null>(null)
   /** 店の詳細で、記録を1品目に絞るときのキー（品目と単位） */
   const [storeItemKey, setStoreItemKey] = useState<string | null>(null)
   const [allRecords, setAllRecords] = useState<PriceRecord[]>([])
@@ -837,6 +839,14 @@ export function FoldersPage({
     scrollToRecord(recordListRef.current, recordId)
   }, [])
 
+  const showChangedRecord = (record: PriceRecord) => {
+    setChangedRecord(record)
+    setFocusedRecordId(record.id)
+  }
+  useEffect(() => {
+    if (changedRecord) scrollToRecord(recordListRef.current, changedRecord.id)
+  }, [changedRecord])
+
   const chartSelection = useMemo(
     () => ({ recordId: focusedRecordId, onChange: focusRecordFromChart }),
     [focusRecordFromChart, focusedRecordId],
@@ -988,7 +998,7 @@ export function FoldersPage({
           一致する{noun}がありません。
         </p>
       ) : (
-        <div className="min-h-0 flex-1 lg:-mx-2 lg:overflow-y-auto">
+        <div className="min-h-0 flex-1 rm-scrollbar-stable lg:-ml-2 lg:-mr-4 lg:overflow-y-auto">
           <SelectableList
             // 品目と店を切り替えたときは、別の一覧として始める
             key={catalogView}
@@ -1060,7 +1070,7 @@ export function FoldersPage({
   const detailSection = detailName != null && (
     <section
       aria-label={`${detailName}の記録`}
-      className="flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto split:overflow-visible"
+      className="flex min-h-0 min-w-0 flex-col gap-4 rm-scrollbar-stable lg:-mr-3 lg:overflow-y-auto"
     >
       <div className={`${cardClass} shrink-0 space-y-3`}>
         {!isLargeScreen && (
@@ -1116,22 +1126,33 @@ export function FoldersPage({
           </EmptyState>
         </div>
       ) : (
-        // 広い画面では左右を別々にスクロールし、グラフを見ながら記録を追えるようにする
-        <div className="grid gap-4 split:min-h-0 split:flex-1 split:grid-cols-2 split:grid-rows-[minmax(0,1fr)]">
-          {isLargeScreen && (
-            <div className="min-h-0 min-w-0 split:overflow-y-auto">
-              {detailFolder ? (
-                <Suspense fallback={<LoadingMessage />}>
-                  <FolderTrendPanel
-                    folderId={detailFolder.id}
-                    records={detailRecords}
-                    selection={chartSelection}
-                    // 横に並ぶ幅では、右の一覧の枠だけで選んだ記録を示す
-                    detailClassName="split:hidden"
-                    compact
-                  />
-                </Suspense>
-              ) : (
+        // 広い画面では、品目は上にグラフ、下に店別の単価と記録。店は左に表、右に記録
+        <div
+          className={`grid gap-4 split:flex-1 ${
+            detailFolder
+              ? 'split:min-h-[32rem] split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] split:grid-rows-[minmax(18rem,1.3fr)_minmax(13rem,1fr)]'
+              : 'split:min-h-0 split:grid-cols-2 split:grid-rows-[minmax(0,1fr)]'
+          }`}
+        >
+          {isLargeScreen &&
+            (detailFolder ? (
+              <Suspense
+                fallback={
+                  <div className={`${cardClass} split:col-span-2`}>
+                    <LoadingMessage />
+                  </div>
+                }
+              >
+                <FolderTrendPanel
+                  folderId={detailFolder.id}
+                  records={detailRecords}
+                  selection={chartSelection}
+                  revealRecord={changedRecord}
+                  layout="folder"
+                />
+              </Suspense>
+            ) : (
+              <div className="min-h-0 min-w-0 split:overflow-y-auto">
                 <PriceSummaryTable
                   title="品目別の単価"
                   nameLabel="品目"
@@ -1147,11 +1168,14 @@ export function FoldersPage({
                   selectedKey={storeItem ? storeItemKey : null}
                   onSelect={setStoreItemKey}
                 />
-              )}
-            </div>
-          )}
+              </div>
+            ))}
           <div
-            className={`${cardClass} flex min-h-0 flex-col split:max-h-full split:self-start`}
+            className={`${cardClass} flex min-h-0 flex-col ${
+              detailFolder
+                ? 'split:col-start-2 split:row-start-2'
+                : 'split:max-h-full split:self-start'
+            }`}
           >
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="font-bold">
@@ -1173,7 +1197,7 @@ export function FoldersPage({
             </div>
             <ul
               ref={recordListRef}
-              className="mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] lg:-mx-2 split:overflow-y-auto"
+              className="mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] lg:-mx-2 rm-scrollbar-stable split:-mr-4 split:overflow-y-auto"
             >
               {listedRecords.map((record) => (
                 <CatalogRecordRow
@@ -1263,6 +1287,7 @@ export function FoldersPage({
                   created,
                 ])
                 setAllRecords((prev) => [created, ...prev])
+                showChangedRecord(created)
                 reloadIfSnapshotMissing()
                 toast.success('記録を追加しました')
                 closeAddingRecord()
@@ -1316,6 +1341,7 @@ export function FoldersPage({
                   created,
                 ])
                 setAllRecords((prev) => [created, ...prev])
+                showChangedRecord(created)
                 reloadIfSnapshotMissing()
                 toast.success('記録を追加しました')
                 closeAddingForStore()
@@ -1375,6 +1401,7 @@ export function FoldersPage({
                 setAllRecords((prev) =>
                   prev.map((r) => (r.id === updated.id ? updated : r)),
                 )
+                showChangedRecord(updated)
                 reloadIfSnapshotMissing()
                 toast.success('記録を保存しました')
                 setEditingRecord(null)

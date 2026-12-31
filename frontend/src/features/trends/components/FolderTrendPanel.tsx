@@ -12,6 +12,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
 import { useExternalCatalogRefresh } from '@/hooks/useExternalCatalogRefresh'
 import { getCurrentAuthUserId } from '@/lib/authIdentity'
+import { getCatalogRevisions } from '@/lib/catalogSync'
 import {
   CartesianGrid,
   Line,
@@ -40,17 +41,50 @@ import {
 } from '../utils/aggregate'
 import { PriceSummaryTable } from './PriceSummaryTable'
 
+type TrendView = {
+  folderId: string
+  /** null は、記録の多い単位に任せる */
+  unit: PriceUnit | null
+  basis: PriceBasis
+  store: string | null
+}
+
+const SECTION_CLASS = {
+  stack: 'space-y-2 p-3 sm:p-4',
+  folder: 'flex flex-col gap-2 p-3 sm:p-4 split:col-span-2 split:min-h-0',
+  memo: 'flex h-full flex-col gap-3 p-4 xl:p-5',
+}
+
+const CHART_CLASS = {
+  stack: 'h-60',
+  folder: 'h-80 split:h-auto split:min-h-0 split:flex-1',
+  memo: 'min-h-52 flex-1',
+}
+
+/** 記録の一覧が横に並ぶ幅では、選んだ記録は一覧の枠だけで示す */
+const DETAIL_CLASS = {
+  stack: '',
+  folder: 'split:hidden',
+  memo: '2xl:hidden',
+}
+
 type Props = {
   folderId: string
   folderName?: string
   /** When set, chart follows parent data (e.g. folder tab) without refetching. */
   records?: PriceRecord[]
   recordsLoading?: boolean
-  compact?: boolean
-  /** グラフだけを、置いた枠の高さいっぱいに出す（買い物メモ） */
-  chartOnly?: boolean
-  /** 選んだ点の内容を、隣の記録一覧で示せる幅では隠すためのクラス */
-  detailClassName?: string
+  /**
+   * stack … グラフと店別の単価を縦に並べる（スマホのタブ）
+   * folder … 広い画面では、置いた側の2列グリッドの1段目いっぱいにグラフ、
+   *   2段目の左に店別の単価を置く
+   * memo … グラフだけを、置いた枠の高さいっぱいに出す
+   */
+  layout?: 'stack' | 'folder' | 'memo'
+  /** 見出しに添える範囲（例: 直近10件） */
+  note?: string
+  /** 追加・変更した直後の記録。単位や店の絞り込みで隠れていたら見せる */
+  revealRecord?: PriceRecord | null
   /** 隣の記録一覧と選択を共有するとき。渡さなければこの中だけで選ぶ */
   selection?: {
     recordId: string | null
@@ -64,24 +98,42 @@ export function FolderTrendPanel({
   folderId,
   records: recordsProp,
   recordsLoading: recordsLoadingProp,
-  compact = false,
-  chartOnly = false,
-  detailClassName = '',
+  layout = 'stack',
+  note,
+  revealRecord = null,
   selection,
   resumeSyncActive = false,
 }: Props) {
   const isMobile = useMediaQuery('(max-width: 1023px)')
-  const [fetchedRecords, setFetchedRecords] = useState<PriceRecord[]>([])
+  const [fetched, setFetched] = useState<{
+    folderId: string
+    records: PriceRecord[]
+  } | null>(null)
   const [fetchLoading, setFetchLoading] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
-  const [unit, setUnit] = useState<PriceUnit>('g')
-  const [basis, setBasis] = useState<PriceBasis>('per_100')
+  const [savedView, setSavedView] = useState<TrendView | null>(null)
+  // 単位・基準・店の選択は品目ごと。別の品目へ移ったら最初の状態に戻る
+  const view: TrendView =
+    savedView?.folderId === folderId
+      ? savedView
+      : { folderId, unit: null, basis: 'per_100', store: null }
+  const updateView = (patch: Partial<Omit<TrendView, 'folderId'>>) =>
+    setSavedView({ ...view, ...patch })
+
+  const [revealed, setRevealed] = useState(revealRecord)
+  if (revealRecord !== revealed) {
+    setRevealed(revealRecord)
+    if (revealRecord?.folder_id === folderId) {
+      updateView({
+        unit: revealRecord.unit,
+        store: view.store === revealRecord.store_name ? view.store : null,
+      })
+    }
+  }
+
   const [ownRecordId, setOwnRecordId] = useState<string | null>(null)
   const selectedRecordId = selection ? selection.recordId : ownRecordId
   const setSelectedRecordId = selection?.onChange ?? setOwnRecordId
-  const [selectedStore, setSelectedStore] = useState<string | null>(null)
-  const initializedFolderRef = useRef<string | null>(null)
-  const hadRecordsRef = useRef(false)
   const chartWrapRef = useRef<HTMLDivElement>(null)
 
   const Y_AXIS_WIDTH = 44
@@ -92,12 +144,14 @@ export function FolderTrendPanel({
 
   const usesExternalRecords = recordsProp !== undefined
   const fetchGenerationRef = useRef(0)
+  const fetchedRevisionRef = useRef<number | null>(null)
 
   const fetchRecordsFromServer = useCallback(async () => {
     if (usesExternalRecords) return
     const generation = ++fetchGenerationRef.current
     const userIdAtStart = getCurrentAuthUserId()
     if (!userIdAtStart) return
+    fetchedRevisionRef.current = getCatalogRevisions().records
     setFetchLoading(true)
     setFetchError(null)
     try {
@@ -108,7 +162,7 @@ export function FolderTrendPanel({
       ) {
         return
       }
-      setFetchedRecords(list)
+      setFetched({ folderId, records: list })
     } catch (err) {
       if (
         generation !== fetchGenerationRef.current ||
@@ -139,6 +193,17 @@ export function FolderTrendPanel({
     }
   }, [fetchRecordsFromServer, usesExternalRecords])
 
+  // 裏にいる間に、ほかの画面で記録が変わっていたら取り直す
+  useEffect(() => {
+    if (!resumeSyncActive || usesExternalRecords) return
+    const seen = fetchedRevisionRef.current
+    if (seen == null || seen === getCatalogRevisions().records) return
+    const frame = requestAnimationFrame(() => {
+      void fetchRecordsFromServer()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [fetchRecordsFromServer, resumeSyncActive, usesExternalRecords])
+
   useResumeCatalogRefresh({
     active: resumeSyncActive && !usesExternalRecords,
     onResumeSignal: invalidateResumeFetch,
@@ -152,37 +217,15 @@ export function FolderTrendPanel({
     onRefresh: fetchRecordsFromServer,
   })
 
-  const records = recordsProp ?? fetchedRecords
-  const recordsLoading = recordsLoadingProp ?? fetchLoading
+  const records = useMemo(
+    () =>
+      recordsProp ?? (fetched?.folderId === folderId ? fetched.records : []),
+    [fetched, folderId, recordsProp],
+  )
+  // 取り直している間は、いまのグラフを出したままにする
+  const recordsLoading =
+    (recordsLoadingProp ?? fetchLoading) && records.length === 0
   const error = fetchError
-
-  useEffect(() => {
-    if (initializedFolderRef.current !== folderId) {
-      initializedFolderRef.current = folderId
-      hadRecordsRef.current = false
-    }
-    if (records.length === 0) return
-    if (!hadRecordsRef.current) {
-      const dom = dominantUnit(records)
-      if (dom) {
-        const frame = requestAnimationFrame(() => {
-          setUnit(dom)
-          setBasis(supportsPerHundred(dom) ? 'per_100' : 'per_unit')
-        })
-        hadRecordsRef.current = true
-        return () => cancelAnimationFrame(frame)
-      }
-      hadRecordsRef.current = true
-    }
-  }, [folderId, records])
-
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setSelectedRecordId(null)
-      setSelectedStore(null)
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [folderId, unit, basis, setSelectedRecordId])
 
   const unitsInFolder = useMemo(() => {
     return [...new Set(records.map((r) => r.unit.trim()).filter(Boolean))].sort(
@@ -190,8 +233,12 @@ export function FolderTrendPanel({
     )
   }, [records])
 
+  const unit =
+    view.unit != null && unitsInFolder.includes(view.unit)
+      ? view.unit
+      : (dominantUnit(records) ?? 'g')
   const effectiveBasis: PriceBasis = supportsPerHundred(unit)
-    ? basis
+    ? view.basis
     : 'per_unit'
 
   const allPoints = useMemo(
@@ -201,12 +248,9 @@ export function FolderTrendPanel({
 
   const storeSummaries = useMemo(() => summarizeByStore(allPoints), [allPoints])
 
-  const activeStoreFilter = useMemo(() => {
-    if (!selectedStore) return null
-    return storeSummaries.some((s) => s.store === selectedStore)
-      ? selectedStore
-      : null
-  }, [selectedStore, storeSummaries])
+  const activeStoreFilter = storeSummaries.some((s) => s.store === view.store)
+    ? view.store
+    : null
 
   const points = useMemo(() => {
     if (!activeStoreFilter) return allPoints
@@ -226,7 +270,6 @@ export function FolderTrendPanel({
   const valueLabel = priceBasisLabel(unit, effectiveBasis)
 
   const skipped = records.filter((r) => r.unit !== unit).length
-  const chartHeight = compact ? 220 : 240
 
   const handleChartMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     if (isMobile || points.length === 0) return
@@ -253,9 +296,7 @@ export function FolderTrendPanel({
           className="rm-field min-h-11 px-2 text-sm lg:min-h-9"
           value={unit}
           onChange={(e) => {
-            const next = e.target.value as PriceUnit
-            setUnit(next)
-            if (!supportsPerHundred(next)) setBasis('per_unit')
+            updateView({ unit: e.target.value as PriceUnit, store: null })
           }}
         >
           {unitsInFolder.map((u) => (
@@ -273,7 +314,7 @@ export function FolderTrendPanel({
             { value: 'per_100', label: `100${unitLabel(unit)}` },
           ]}
           value={effectiveBasis}
-          onChange={setBasis}
+          onChange={(basis) => updateView({ basis })}
           size="sm"
         />
       )}
@@ -281,25 +322,28 @@ export function FolderTrendPanel({
   )
 
   return (
-    <div className={chartOnly ? 'h-full' : 'space-y-4'}>
+    <div
+      className={
+        layout === 'memo'
+          ? 'h-full'
+          : `flex flex-col gap-4 ${layout === 'folder' ? 'split:contents' : ''}`
+      }
+    >
       <section
         aria-label="単価の推移"
-        className={`rm-card min-w-0 rounded-[var(--rm-radius-panel)] ${
-          chartOnly
-            ? 'flex h-full flex-col gap-3 p-4 xl:p-5'
-            : 'space-y-2 p-3 sm:p-4'
-        }`}
+        className={`rm-card min-w-0 rounded-[var(--rm-radius-panel)] ${SECTION_CLASS[layout]}`}
       >
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold">
             単価の推移
-            {chartOnly && (
+            {layout === 'memo' && (
               <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
+                {note && `${note} `}
                 {valueLabel}
               </span>
             )}
           </h3>
-          {!chartOnly && filterControls}
+          {layout !== 'memo' && filterControls}
         </div>
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
@@ -318,7 +362,7 @@ export function FolderTrendPanel({
               </p>
             )}
 
-            {!chartOnly && (
+            {layout !== 'memo' && (
               <div className={storeFilterSlotClass} aria-live="polite">
                 {activeStoreFilter ? (
                   <p className="flex min-w-0 flex-1 items-center gap-2">
@@ -331,7 +375,7 @@ export function FolderTrendPanel({
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedStore(null)
+                        updateView({ store: null })
                         setSelectedRecordId(null)
                       }}
                       className="shrink-0 text-[var(--rm-text-muted)] underline hover:text-[var(--rm-text-primary)]"
@@ -353,16 +397,13 @@ export function FolderTrendPanel({
               <>
                 <div
                   ref={chartWrapRef}
-                  className={`w-full [&_.recharts-wrapper_*]:outline-none ${
-                    chartOnly ? 'relative min-h-52 flex-1' : ''
-                  }`}
-                  style={chartOnly ? undefined : { height: chartHeight }}
+                  className={`relative w-full [&_.recharts-wrapper_*]:outline-none ${CHART_CLASS[layout]}`}
                   onMouseMove={handleChartMouseMove}
                   onClick={() => {
                     if (isMobile) setSelectedRecordId(null)
                   }}
                 >
-                  <div className={chartOnly ? 'absolute inset-0' : 'h-full'}>
+                  <div className="absolute inset-0">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart
                         data={chartRows}
@@ -409,8 +450,8 @@ export function FolderTrendPanel({
                             const active = selectedIndex === index
                             const hitR = isMobile ? 18 : 14
                             // 点が多いときは小さくして、線の動きを見えるようにする
-                          const visR =
-                            points.length > 30 ? 3 : isMobile ? 6 : 5
+                            const visR =
+                              points.length > 30 ? 3 : isMobile ? 6 : 5
                             return (
                               <g key={`dot-${index}`}>
                                 <circle
@@ -451,7 +492,7 @@ export function FolderTrendPanel({
                 </div>
 
                 <div
-                  className={`@container ${detailClassName}`}
+                  className={`@container ${DETAIL_CLASS[layout]}`}
                   aria-live="polite"
                 >
                   {/* 点を選んでも下の表が動かないよう、選ぶ前から高さを空けておく */}
@@ -476,7 +517,7 @@ export function FolderTrendPanel({
         )}
       </section>
 
-      {!chartOnly && !recordsLoading && storeSummaries.length > 0 && (
+      {layout !== 'memo' && storeSummaries.length > 0 && (
         <PriceSummaryTable
           title="店別の単価"
           nameLabel="店"
@@ -490,9 +531,12 @@ export function FolderTrendPanel({
           }))}
           selectedKey={activeStoreFilter}
           onSelect={(store) => {
-            setSelectedStore(store)
+            updateView({ store })
             setSelectedRecordId(null)
           }}
+          className={
+            layout === 'folder' ? 'split:min-h-0 split:overflow-y-auto' : ''
+          }
         />
       )}
     </div>

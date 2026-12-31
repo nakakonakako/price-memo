@@ -263,7 +263,8 @@ export function MainLayout({
         </p>
       )}
 
-      <main className="min-w-0 flex-1 px-3 pt-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 lg:px-8 lg:py-6">
+      {/* PCの右の余白は、常に空けてあるスクロールバーの場所と合わせて左と同じになる */}
+      <main className="rm-scrollbar-stable min-w-0 flex-1 px-3 pt-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 lg:h-dvh lg:overflow-y-auto lg:py-6 lg:pl-8 lg:pr-5">
         <div className="mx-auto w-full max-w-screen-2xl">{children}</div>
       </main>
 
