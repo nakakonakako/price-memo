@@ -11,13 +11,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  ChartLine,
-  ChevronDown,
-  ChevronRight,
-  GripVertical,
-  X,
-} from 'lucide-react'
+import { ChartLine, ChevronRight, GripVertical, X } from 'lucide-react'
 import { DraggableCatalogItem } from '@/components/catalog/DraggableCatalogItem'
 import { useTrashDragOptional } from '@/components/trash/TrashDragContext'
 import { useMobileReorderOptional } from './MemoMobileReorderContext'
@@ -95,6 +89,11 @@ const FolderTrendPanel = lazy(() =>
   })),
 )
 
+/** 比べるための入力なので、Enter を押しても記録しない */
+function ignoreEnter(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key === 'Enter') event.preventDefault()
+}
+
 export function FolderMemoCard({
   folderId,
   folderName,
@@ -139,10 +138,12 @@ export function FolderMemoCard({
   const [unitChoice, setUnitChoice] = useState<PriceUnit | null>(null)
   const [price, setPrice] = useState('')
   const [compareStore, setCompareStore] = useState('')
-  const [recordStore, setRecordStore] = useState('')
+  /** null は、まだ自分で選んでいない */
+  const [recordStoreChoice, setRecordStoreChoice] = useState<string | null>(
+    null,
+  )
   const [note, setNote] = useState('')
   const [recordedAt, setRecordedAt] = useState(todayISODate())
-  const [recordSectionOpen, setRecordSectionOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -238,18 +239,12 @@ export function FolderMemoCard({
     handleOpen()
   }
 
-  const openRecordSection = () => {
-    setRecordSectionOpen(true)
-    setError(null)
-    setSavedMsg(null)
-    if (
-      recordStoreCandidate?.recordedAt === recordedAt &&
-      recordStoreCandidate.storeName.trim() &&
-      !recordStore.trim()
-    ) {
-      setRecordStore(recordStoreCandidate.storeName)
-    }
-  }
+  // 選ぶまでは、同じ日に最後に記録した店を入れておく
+  const recordStore =
+    recordStoreChoice ??
+    (recordStoreCandidate?.recordedAt === recordedAt
+      ? recordStoreCandidate.storeName
+      : '')
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
@@ -402,6 +397,7 @@ export function FolderMemoCard({
               className={`rm-field w-full pl-7 pr-2.5 ${trialInputSize}`}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
+              onKeyDown={ignoreEnter}
               placeholder="398"
             />
           </div>
@@ -429,6 +425,7 @@ export function FolderMemoCard({
                   className={`min-w-0 flex-1 border-0 bg-transparent px-2 outline-none ${trialInputSize}`}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
+                  onKeyDown={ignoreEnter}
                   placeholder="250"
                 />
                 <div className="w-16 shrink-0 border-l border-[var(--rm-border-subtle)] bg-[var(--rm-surface-subtle)] [&_select]:h-full [&_select]:border-0 [&_select]:bg-transparent [&_select]:py-2 [&_select]:text-sm">
@@ -464,80 +461,68 @@ export function FolderMemoCard({
         )}
       </div>
 
-      {!recordSectionOpen ? (
-        <Button
-          variant="secondary"
+      {/* 上は比べるだけの入力、線から下は記録するための入力 */}
+      <div className="space-y-3 border-t border-[var(--rm-border-subtle)] pt-4">
+        <label className="block min-w-0 space-y-1">
+          <span className="text-sm text-[var(--rm-text-secondary)]">
+            記録先の店
+          </span>
+          <StoreField
+            value={recordStore}
+            onChange={setRecordStoreChoice}
+            listInFlow={!isSplit}
+            className={fieldClass}
+          />
+        </label>
+
+        <button
+          type="button"
           data-no-trash-drag
-          disabled={trialValue == null}
-          aria-expanded={false}
-          onClick={openRecordSection}
+          onClick={() => setDetailsOpen((v) => !v)}
+          className="flex w-full items-center gap-1 text-left text-xs text-[var(--rm-text-muted)] hover:text-[var(--rm-text-secondary)]"
+        >
+          <ChevronRight
+            aria-hidden="true"
+            className={`h-4 w-4 transition-transform ${detailsOpen ? 'rotate-90' : ''}`}
+          />
+          日付・補足
+        </button>
+
+        {detailsOpen ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="min-w-0 space-y-1">
+              <span className="text-sm text-[var(--rm-text-secondary)]">
+                確認日
+              </span>
+              <DateInput
+                wrapClassName="px-2.5"
+                value={recordedAt}
+                onChange={(e) => setRecordedAt(e.target.value)}
+              />
+            </label>
+            <label className="min-w-0 space-y-1 sm:col-span-1">
+              <span className="text-sm text-[var(--rm-text-secondary)]">
+                補足
+              </span>
+              <input
+                type="text"
+                className={fieldClass}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder=""
+              />
+            </label>
+          </div>
+        ) : null}
+
+        <Button
+          type="submit"
+          disabled={saving || trialValue == null}
           className="w-full"
         >
-          店を選んで記録
-          <ChevronDown aria-hidden="true" className="h-4 w-4" />
+          {saving ? '保存中...' : '記録する'}
         </Button>
-      ) : (
-        <div className="space-y-3 rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] p-3">
-          <label className="block min-w-0 space-y-1">
-            <span className="text-sm text-[var(--rm-text-secondary)]">
-              記録先の店
-            </span>
-            <StoreField
-              value={recordStore}
-              onChange={setRecordStore}
-              className={fieldClass}
-            />
-          </label>
-
-          <button
-            type="button"
-            data-no-trash-drag
-            onClick={() => setDetailsOpen((v) => !v)}
-            className="flex w-full items-center gap-1 text-left text-xs text-[var(--rm-text-muted)] hover:text-[var(--rm-text-secondary)]"
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className={`h-4 w-4 transition-transform ${detailsOpen ? 'rotate-90' : ''}`}
-            />
-            日付・補足
-          </button>
-
-          {detailsOpen ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="min-w-0 space-y-1">
-                <span className="text-sm text-[var(--rm-text-secondary)]">
-                  確認日
-                </span>
-                <DateInput
-                  wrapClassName="px-2.5"
-                  value={recordedAt}
-                  onChange={(e) => setRecordedAt(e.target.value)}
-                />
-              </label>
-              <label className="min-w-0 space-y-1 sm:col-span-1">
-                <span className="text-sm text-[var(--rm-text-secondary)]">
-                  補足
-                </span>
-                <input
-                  type="text"
-                  className={fieldClass}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder=""
-                />
-              </label>
-            </div>
-          ) : null}
-
-          <Button
-            type="submit"
-            disabled={saving || trialValue == null}
-            className="w-full"
-          >
-            {saving ? '保存中...' : '記録する'}
-          </Button>
-        </div>
-      )}
+      </div>
 
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {savedMsg && (

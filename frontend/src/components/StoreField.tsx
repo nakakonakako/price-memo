@@ -38,6 +38,8 @@ type Props = {
   clearAriaLabel?: string
   /** clearable 時、クリアボタンの hover/focus 見た目を入力枠内に収める（比較店向け） */
   clearFitsInput?: boolean
+  /** 候補を下の内容に重ねず、押し下げて出す。はみ出しが切れる枠の下端に置くとき */
+  listInFlow?: boolean
 }
 
 export function StoreField({
@@ -52,6 +54,7 @@ export function StoreField({
   clearable = false,
   clearAriaLabel = 'クリア',
   clearFitsInput = false,
+  listInFlow = false,
 }: Props) {
   const [stores, setStores] = useState<PriceStore[]>([])
   const [loading, setLoading] = useState(true)
@@ -234,7 +237,7 @@ export function StoreField({
       </div>
       {open && !disabled && (
         <div
-          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)]"
+          className={`${listInFlow ? '' : 'absolute left-0 right-0 top-full z-40'} mt-1 overflow-hidden rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)]`}
         >
           {listLoading ? (
             <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">読み込み中...</p>
