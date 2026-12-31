@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   filterFolders,
   findFolderByName,
 } from '@/features/folders/api/foldersApi'
 import type { PriceFolder } from '@/features/folders/types'
+import { useCandidateKeys } from '@/hooks/useCandidateKeys'
 import { toUserMessage } from '@/lib/userError'
+import { CandidateList } from './CandidateList'
 
 type Props = {
   folders: PriceFolder[]
@@ -33,6 +35,8 @@ export function FolderField({
   const [fieldError, setFieldError] = useState<string | null>(null)
   const [pinned, setPinned] = useState<PriceFolder | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listId = useId()
   const registerLockRef = useRef(false)
   const foldersRef = useRef(folders)
   useEffect(() => {
@@ -41,32 +45,54 @@ export function FolderField({
 
   const selectedFromProps = folders.find((f) => f.id === folderId) ?? null
   const selected =
-    selectedFromProps ??
-    (pinned && pinned.id === folderId ? pinned : null)
+    selectedFromProps ?? (pinned && pinned.id === folderId ? pinned : null)
   const selectedLabel = selected ? selected.name : ''
 
   useEffect(() => {
     if (!open) return
     const onDoc = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      if (rootRef.current?.contains(e.target as Node)) return
+      // iPhone では外を押しても欄から離れないので、離して閉じる
+      inputRef.current?.blur()
+      setOpen(false)
     }
-    document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
+    // ダイアログの中では mousedown が上まで届かないので、先に受け取る
+    document.addEventListener('mousedown', onDoc, true)
+    return () => document.removeEventListener('mousedown', onDoc, true)
   }, [open])
 
-  const displayedQuery = open ? query : selectedLabel
+  // 選べていない文字も、消さずに残して気づけるようにする
+  const displayedQuery = open || !selected ? query : selectedLabel
   const filtered = useMemo(
     () => filterFolders(folders, displayedQuery),
     [folders, displayedQuery],
   )
   const exact = findFolderByName(folders, displayedQuery)
   const trimmedQuery = displayedQuery.trim()
-  const showRegister =
-    trimmedQuery.length > 0 && !exact && !registering
+  const showRegister = trimmedQuery.length > 0 && !exact && !registering
 
-  const fieldClass =
-    className ||
-    'w-full rm-field px-3 py-2 text-sm'
+  const fieldClass = className || 'w-full rm-field px-3 py-2 text-sm'
+
+  const pickAt = (index: number) => {
+    if (index < filtered.length) selectFolder(filtered[index])
+    else void registerNew()
+  }
+  const { activeIndex, resetActive, handleKeyDown, comboboxProps } =
+    useCandidateKeys({
+      listId,
+      count: filtered.length + (showRegister ? 1 : 0),
+      open,
+      setOpen,
+      onPick: pickAt,
+    })
+
+  const leaveField = () => {
+    setOpen(false)
+    resetActive()
+    if (open && showRegister) {
+      setFieldError('候補から選ぶか、「品目に追加」を押してください。')
+    }
+  }
 
   const selectFolder = (folder: PriceFolder) => {
     if (!foldersRef.current.some((f) => f.id === folder.id)) {
@@ -77,6 +103,7 @@ export function FolderField({
     setQuery(folder.name)
     setOpen(false)
     setFieldError(null)
+    resetActive()
   }
 
   const registerNew = async () => {
@@ -106,25 +133,34 @@ export function FolderField({
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    <div
+      ref={rootRef}
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) leaveField()
+      }}
+    >
       <input
+        ref={inputRef}
         type="text"
         value={displayedQuery}
         onChange={(e) => {
-          setQuery(e.target.value)
+          const typed = e.target.value
+          setQuery(typed)
           setOpen(true)
-          if (!e.target.value.trim()) {
-            setPinned(null)
-            onFolderChange('')
-          }
+          setFieldError(null)
+          resetActive()
+          // 打った名前と同じ品目があれば、候補を押さなくても選ぶ
+          const found = findFolderByName(folders, typed) ?? null
+          setPinned(found)
+          if ((found?.id ?? '') !== folderId) onFolderChange(found?.id ?? '')
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setQuery(displayedQuery)
+          setOpen(true)
+        }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && open) {
-              // 候補だけを閉じ、開いているダイアログは残す
-              e.stopPropagation()
-              setOpen(false)
-            }
+          if (handleKeyDown(e)) return
           if (e.key === 'Enter' && showRegister) {
             e.preventDefault()
             void registerNew()
@@ -138,46 +174,29 @@ export function FolderField({
         autoCapitalize="off"
         spellCheck={false}
         className={fieldClass}
-        aria-autocomplete="list"
-        aria-expanded={open}
+        {...comboboxProps}
       />
       {open && !disabled && (
-        <div
-          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)]"
-        >
-          {filtered.length === 0 && !showRegister ? (
-            <p className="px-3 py-2 text-sm text-[var(--rm-text-muted)]">
-              {folders.length === 0
-                ? '品目がまだありません。品目名を入力すると追加できます。'
-                : '一致する品目がありません。'}
-            </p>
-          ) : (
-            <ul className="max-h-44 overflow-y-auto py-1">
-              {filtered.map((folder) => (
-                <li key={folder.id}>
-                  <button
-                    type="button"
-                    className="w-full px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-muted)]"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => selectFolder(folder)}
-                  >
-                    {folder.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {showRegister && (
-            <button
-              type="button"
-              className="w-full border-t border-[var(--rm-border-subtle)] px-3 py-2 text-left text-sm text-[var(--rm-text-primary)] hover:bg-[var(--rm-surface-subtle)]"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void registerNew()}
-            >
-              「{trimmedQuery}」を品目に追加
-            </button>
-          )}
-        </div>
+        <CandidateList
+          id={listId}
+          label="品目の候補"
+          candidates={filtered.map((folder) => ({
+            key: folder.id,
+            label: folder.name,
+          }))}
+          action={
+            showRegister
+              ? { key: 'register', label: `「${trimmedQuery}」を品目に追加` }
+              : null
+          }
+          activeIndex={activeIndex}
+          onPick={pickAt}
+          message={
+            filtered.length > 0 || showRegister
+              ? null
+              : '品目がまだありません。品目名を入力すると追加できます。'
+          }
+        />
       )}
       {fieldError && (
         <p className="mt-1 text-xs text-[var(--rm-danger)]">{fieldError}</p>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { PriceRecord } from '@/features/records/types'
-import { dateAxisLabels, priceBasisLabel, summarizeByFolder } from './aggregate'
+import { dateAxisLabels, priceBasisLabel, summarizeByFolder,
+  yAxisWidthFor,
+} from './aggregate'
 
 function record(
   id: string,
@@ -74,5 +76,15 @@ describe('dateAxisLabels', () => {
     expect(
       dateAxisLabels(['2025-11-03', '2025-12-20', '2026-01-05', '2026-02-10'], 2),
     ).toEqual([null, '2025/12/20', null, '2026/2/10'])
+  })
+})
+
+describe('yAxisWidthFor', () => {
+  it('keeps the usual width and widens for values of five digits or more', () => {
+    expect(yAxisWidthFor([])).toBe(44)
+    expect(yAxisWidthFor([82.9, 59])).toBe(44)
+    expect(yAxisWidthFor([39800])).toBeGreaterThan(44)
+    // 8,001 の上の目盛りは 10,000 になる
+    expect(yAxisWidthFor([8001])).toBe(yAxisWidthFor([39800]))
   })
 })

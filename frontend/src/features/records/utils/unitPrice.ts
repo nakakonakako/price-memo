@@ -7,9 +7,6 @@ export const UNIT_PRESETS: { value: PriceUnit; label: string }[] = [
   { value: 'piece', label: '個' },
 ]
 
-/** @deprecated use UNIT_PRESETS */
-export const UNIT_OPTIONS = UNIT_PRESETS
-
 export const CUSTOM_UNIT_VALUE = '__custom__'
 
 export function unitLabel(unit: PriceUnit): string {

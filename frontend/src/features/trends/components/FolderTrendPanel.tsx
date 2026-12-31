@@ -38,6 +38,7 @@ import {
   summarizeByStore,
   toChronologicalChartData,
   toTrendPoints,
+  yAxisWidthFor,
   type PriceBasis,
   type TrendPoint,
 } from '../utils/aggregate'
@@ -155,7 +156,6 @@ export function FolderTrendPanel({
   const setSelectedRecordId = selection?.onChange ?? setOwnRecordId
   const chartWrapRef = useRef<HTMLDivElement>(null)
 
-  const Y_AXIS_WIDTH = 44
   const CHART_MARGIN_RIGHT = 8
   /** 年を付けた日付1つ分の幅 */
   const DATE_LABEL_WIDTH = 68
@@ -286,6 +286,9 @@ export function FolderTrendPanel({
       ? null
       : (points.find((point) => point.id === selectedRecordId) ?? null)
 
+  // 目盛りの桁が増えても、左が切れないだけの幅を取る
+  const yAxisWidth = yAxisWidthFor(points.map((point) => point.value))
+
   const chartRows = useMemo(() => toChronologicalChartData(points), [points])
   const [maxDateLabels, setMaxDateLabels] = useState(4)
   const dateLabels = useMemo(
@@ -306,7 +309,7 @@ export function FolderTrendPanel({
     const el = chartWrapRef.current
     if (!el) return
     const rect = el.getBoundingClientRect()
-    const plotLeft = Y_AXIS_WIDTH
+    const plotLeft = yAxisWidth
     const plotRight = CHART_MARGIN_RIGHT
     const x = e.clientX - rect.left - plotLeft
     const plotWidth = rect.width - plotLeft - plotRight
@@ -461,7 +464,7 @@ export function FolderTrendPanel({
                             Math.max(
                               2,
                               Math.floor(
-                                (width - Y_AXIS_WIDTH) / DATE_LABEL_WIDTH,
+                                (width - yAxisWidth) / DATE_LABEL_WIDTH,
                               ),
                             ),
                           )
@@ -509,7 +512,7 @@ export function FolderTrendPanel({
                               fill: 'var(--rm-text-muted)',
                             }}
                             tickMargin={4}
-                            width={44}
+                            width={yAxisWidth}
                             tickFormatter={(v: number) =>
                               Number.isFinite(v)
                                 ? String(Math.round(v * 10) / 10)
