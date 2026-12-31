@@ -1178,27 +1178,13 @@ export function FoldersPage({
       記録を追加
     </Button>
   )
-  // スマホでは、記録の枠の見出しに追加のボタンを置く。記録がないときも同じ位置に出す
-  // 単価の基準が全部同じなら、行ごとに繰り返さず見出しに一度だけ出す
+  // スマホでは記録の見出しを作らず、件数と追加のボタンを名前と同じ段に置く。
+  // 単価の基準が全部同じなら、行ごとに繰り返さず件数の隣に一度だけ出す
   const firstUnit = listedRecords?.[0]?.unit
   const sharedUnit =
     !isLargeScreen && listedRecords?.every((r) => r.unit === firstUnit)
       ? firstUnit
       : undefined
-  const mobileRecordsHeading = !isLargeScreen && (
-    <div className="flex items-center justify-between gap-2">
-      <h3 className="font-bold">
-        記録
-        {recordCountText}
-        {sharedUnit && (
-          <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
-            {priceBasisLabel(sharedUnit, defaultBasis(sharedUnit))}
-          </span>
-        )}
-      </h3>
-      {addRecordButton}
-    </div>
-  )
 
   const detailSection = detailName != null && (
     <section
@@ -1263,9 +1249,27 @@ export function FoldersPage({
               label="一覧へ戻る"
               onClick={closeCatalogDetail}
             />
-            <h2 className="min-w-0 flex-1 px-1 text-lg leading-snug font-bold [overflow-wrap:anywhere]">
-              {detailName}
-            </h2>
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 px-1">
+              <h2 className="min-w-0 text-lg leading-snug font-bold [overflow-wrap:anywhere]">
+                {detailName}
+              </h2>
+              {listedRecords && (
+                <p className="text-sm text-[var(--rm-text-muted)]">
+                  {listedRecords.length}件
+                  {sharedUnit && (
+                    <span className="ml-2">
+                      {priceBasisLabel(sharedUnit, defaultBasis(sharedUnit))}
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+            <IconButton
+              Icon={Plus}
+              label="記録を追加"
+              tone="primary"
+              onClick={openAddRecord}
+            />
             <IconButton Icon={Pencil} label="名前変更" onClick={openRename} />
             <IconButton
               Icon={Trash2}
@@ -1282,8 +1286,7 @@ export function FoldersPage({
       </div>
 
       {detailLoadFailed ? (
-        <div className={`${cardClass} space-y-2`}>
-          {mobileRecordsHeading}
+        <div className={cardClass}>
           <LoadError
             onRetry={() => {
               if (detailFolder) void loadFolderRecords(detailFolder.id)
@@ -1292,13 +1295,11 @@ export function FoldersPage({
           />
         </div>
       ) : detailRecords === undefined || listedRecords === undefined ? (
-        <div className={`${cardClass} space-y-2`}>
-          {mobileRecordsHeading}
+        <div className={cardClass}>
           <LoadingMessage>記録を読み込み中...</LoadingMessage>
         </div>
       ) : detailRecords.length === 0 ? (
-        <div className={`${cardClass} space-y-2`}>
-          {mobileRecordsHeading}
+        <div className={cardClass}>
           <EmptyState title="まだ記録がありません">
             {detailFolder
               ? '店と値段、内容量を記録すると、単価の移り変わりと店による差が分かります。'
@@ -1368,7 +1369,6 @@ export function FoldersPage({
           <div
             className={`${cardClass} flex min-h-0 flex-col split:col-start-2 split:row-start-2 split:max-h-full split:self-start`}
           >
-            {mobileRecordsHeading}
             {isLargeScreen && (
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-bold">
@@ -1388,7 +1388,7 @@ export function FoldersPage({
             )}
             <ul
               ref={recordListRef}
-              className="mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] lg:-mx-2 rm-scrollbar-stable split:-mr-4 split:overflow-y-auto"
+              className="min-h-0 divide-y divide-[var(--rm-border-subtle)] border-[var(--rm-border-subtle)] max-lg:-my-2 lg:-mx-2 lg:mt-2 lg:border-t rm-scrollbar-stable split:-mr-4 split:overflow-y-auto"
             >
               {listedRecords.map((record) => (
                 <CatalogRecordRow
