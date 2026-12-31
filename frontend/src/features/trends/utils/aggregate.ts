@@ -127,8 +127,9 @@ export function summarizeByStore(points: TrendPoint[]): StoreSummary[] {
   return summaries.sort((a, b) => a.store.localeCompare(b.store, 'ja'))
 }
 
-export type FolderSummary = {
-  folderId: string
+export type GroupSummary = {
+  /** 品目のIDか店の名前 */
+  group: string
   unit: PriceUnit
   basis: PriceBasis
   count: number
@@ -136,14 +137,17 @@ export type FolderSummary = {
   min: number
 }
 
-/** 品目別の件数・平均・最安。単位が違う記録は混ぜず、別の行にする。件数の多い順 */
-export function summarizeByFolder(records: PriceRecord[]): FolderSummary[] {
+/** 品目別・店別の件数・平均・最安。単位が違う記録は混ぜず、別の行にする。件数の多い順 */
+export function summarizeByGroup(
+  records: PriceRecord[],
+  groupOf: (record: PriceRecord) => string,
+): GroupSummary[] {
   const groups = new Map<string, PriceRecord[]>()
   for (const record of records) {
-    const key = JSON.stringify([record.folder_id, record.unit])
+    const key = JSON.stringify([groupOf(record), record.unit])
     groups.set(key, [...(groups.get(key) ?? []), record])
   }
-  const summaries: FolderSummary[] = []
+  const summaries: GroupSummary[] = []
   for (const [first, ...rest] of groups.values()) {
     const unit = first.unit
     const basis: PriceBasis = supportsPerHundred(unit) ? 'per_100' : 'per_unit'
@@ -152,7 +156,7 @@ export function summarizeByFolder(records: PriceRecord[]): FolderSummary[] {
     )
     if (values.length === 0) continue
     summaries.push({
-      folderId: first.folder_id,
+      group: groupOf(first),
       unit,
       basis,
       count: values.length,

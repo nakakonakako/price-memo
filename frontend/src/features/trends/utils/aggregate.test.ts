@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PriceRecord } from '@/features/records/types'
-import { priceBasisLabel, summarizeByFolder } from './aggregate'
+import { priceBasisLabel, summarizeByGroup } from './aggregate'
 
 function record(
   id: string,
@@ -27,17 +27,20 @@ function record(
   }
 }
 
-describe('summarizeByFolder', () => {
+describe('summarizeByGroup', () => {
   it('keeps records with different units in separate rows', () => {
-    const rows = summarizeByFolder([
-      record('1', 'milk', 200, 1000, 'ml'),
-      record('2', 'milk', 100, 2, '本'),
-      record('3', 'milk', 300, 1000, 'ml'),
-    ])
+    const rows = summarizeByGroup(
+      [
+        record('1', 'milk', 200, 1000, 'ml'),
+        record('2', 'milk', 100, 2, '本'),
+        record('3', 'milk', 300, 1000, 'ml'),
+      ],
+      (r) => r.folder_id,
+    )
 
     expect(rows).toEqual([
       {
-        folderId: 'milk',
+        group: 'milk',
         unit: 'ml',
         basis: 'per_100',
         count: 2,
@@ -45,7 +48,7 @@ describe('summarizeByFolder', () => {
         min: 20,
       },
       {
-        folderId: 'milk',
+        group: 'milk',
         unit: '本',
         basis: 'per_unit',
         count: 1,
