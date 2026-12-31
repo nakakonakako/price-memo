@@ -1051,14 +1051,14 @@ function TrialResult({
         ]
       : []
   return (
-    <div className="@container rounded-md bg-[var(--rm-surface-subtle)] px-3">
+    <div className="@container rounded-md bg-[var(--rm-surface-subtle)] px-2">
       <div className="flex min-h-28 items-center @md:min-h-[4.5rem]">
         {trialValue == null ? (
           <p className="w-full text-center text-sm text-[var(--rm-text-muted)] [word-break:auto-phrase]">
             {hint}
           </p>
         ) : (
-          <dl className="grid w-full grid-cols-3 gap-x-2 gap-y-2 text-center @md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <dl className="grid w-full grid-cols-3 gap-x-1 gap-y-2 text-center @md:gap-x-2 @md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <div className="@max-md:col-span-3">
               <dt className="text-xs text-[var(--rm-text-muted)]">
                 単価（{valueLabel}）

@@ -74,19 +74,25 @@ import { CatalogListRow } from './CatalogListRow'
 import { CatalogNameDialog, type CatalogNameTarget } from './CatalogNameDialog'
 import { CatalogRecordRow } from './CatalogRecordRow'
 import { folderSearchText, folderSortKey } from '../utils/folderName'
-import { PriceSummaryTable } from '@/features/trends/components/PriceSummaryTable'
+import {
+  INSIGHT_TABLE_CLASS,
+  PriceSummaryTable,
+} from '@/features/trends/components/PriceSummaryTable'
 import {
   priceBasisLabel,
-  summarizeByGroup,
+  summarizeByFolder,
 } from '@/features/trends/utils/aggregate'
 import { ScrollToTopButton } from '@/components/ScrollToTopButton'
 import type { FolderDetailRequest } from '../folderDetailRequest'
 
-const FolderTrendPanel = lazy(() =>
+const loadFolderTrendPanel = () =>
   import('@/features/trends/components/FolderTrendPanel').then((m) => ({
     default: m.FolderTrendPanel,
-  })),
-)
+  }))
+const LazyFolderTrendPanel = lazy(loadFolderTrendPanel)
+type TrendPanelComponent = Awaited<
+  ReturnType<typeof loadFolderTrendPanel>
+>['default']
 
 type CatalogView = 'folder' | 'store'
 type CatalogSort = 'added' | 'name'
@@ -107,6 +113,13 @@ const nameCollator = new Intl.Collator('ja', {
   numeric: true,
   sensitivity: 'base',
 })
+
+/** 開閉の動きの長さ。下の duration-300 とそろえる */
+const INSIGHT_MS = 300
+
+function storeItemKeyOf(item: { folderId: string; unit: string }) {
+  return JSON.stringify([item.folderId, item.unit])
+}
 
 function sortRecordsByDateDesc(rows: PriceRecord[]) {
   return [...rows].sort((a, b) => {
@@ -177,15 +190,25 @@ export function FoldersPage({
     string | null
   >(null)
   const [deleteConfirmStoreBusy, setDeleteConfirmStoreBusy] = useState(false)
-  /** 推移のグラフを出すか。普段は記録を広く見せ、見たいときだけ開く。品目を移っても保つ */
-  const [trendOpen, setTrendOpen] = useState(false)
+  /**
+   * 記録のほかに、品目では推移と店別の単価、店では品目別の単価を出すか。
+   * 普段は記録だけを中央に寄せて見せる。品目や店を移っても保つ
+   */
+  const [insightOpen, setInsightOpen] = useState(false)
+  /** 閉じる動きが終わるまで、中身を残しておく */
+  const [insightClosing, setInsightClosing] = useState(false)
+  useEffect(() => {
+    if (!insightClosing) return
+    const timer = setTimeout(() => setInsightClosing(false), INSIGHT_MS)
+    return () => clearTimeout(timer)
+  }, [insightClosing])
   /** グラフの点と記録の行で共有する選択 */
   const [focusedRecordId, setFocusedRecordId] = useState<string | null>(null)
   const recordListRef = useRef<HTMLUListElement>(null)
   /** 追加・変更した直後の記録。グラフと一覧の両方で見せる */
   const [changedRecord, setChangedRecord] = useState<PriceRecord | null>(null)
-  /** 表で選んで記録を絞るときのキー（開いている品目か店・行・単位） */
-  const [groupKey, setGroupKey] = useState<string | null>(null)
+  /** 店の詳細で、記録を1品目に絞るときのキー（品目と単位） */
+  const [storeItemKey, setStoreItemKey] = useState<string | null>(null)
   const [allRecords, setAllRecords] = useState<PriceRecord[]>([])
   const [allRecordsLoaded, setAllRecordsLoaded] = useState(false)
   const [allRecordsLoading, setAllRecordsLoading] = useState(true)
@@ -597,7 +620,7 @@ export function FoldersPage({
   const openStoreDetail = (storeId: string) => {
     setOpenFolderId(null)
     setOpenStoreId(storeId)
-    setGroupKey(null)
+    setStoreItemKey(null)
     setRecordsError(null)
     setCatalogView('store')
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
@@ -663,7 +686,6 @@ export function FoldersPage({
     async (folderId: string) => {
       setOpenStoreId(null)
       setOpenFolderId(folderId)
-      setGroupKey(null)
       setRecordsError(null)
       setFolderLoadFailedId(null)
       setCatalogView('folder')
@@ -820,35 +842,47 @@ export function FoldersPage({
     [folders],
   )
 
-  const canShowTrend =
-    isLargeScreen && detailFolder != null && (detailRecords?.length ?? 0) > 0
-  const showTrend = canShowTrend && trendOpen
-
-  // 品目の詳細では店ごと、店の詳細では品目ごとにまとめる
-  const groupOf = (record: PriceRecord) =>
-    detailFolder ? record.store_name : record.folder_id
-  const groupNameOf = (group: string) =>
-    detailFolder ? group : (folderNames.get(group) ?? '—')
-  const groupKeyOf = (group: string, unit: string) =>
-    JSON.stringify([detailFolder?.id ?? detailStore?.id, group, unit])
-  const groups =
-    isLargeScreen && detailRecords
-      ? summarizeByGroup(detailRecords, groupOf)
-      : []
-  // 推移を開いたときの店別の単価と、並び順をそろえる
-  if (detailFolder) {
-    groups.sort((a, b) => a.group.localeCompare(b.group, 'ja'))
-  }
-  const groupsShareUnit = new Set(groups.map((g) => g.unit)).size === 1
-  const selectedGroup =
-    groups.find((g) => groupKeyOf(g.group, g.unit) === groupKey) ?? null
-  // 推移を開いている間は、店の選択はグラフだけに効かせる
-  const listGroup = showTrend ? null : selectedGroup
-  const listedRecords = listGroup
+  const storeItems = useMemo(
+    () =>
+      detailStore && detailRecords ? summarizeByFolder(detailRecords) : [],
+    [detailRecords, detailStore],
+  )
+  const storeItem =
+    storeItems.find((item) => storeItemKeyOf(item) === storeItemKey) ?? null
+  const listedRecords = storeItem
     ? detailRecords?.filter(
-        (r) => groupOf(r) === listGroup.group && r.unit === listGroup.unit,
+        (r) => r.folder_id === storeItem.folderId && r.unit === storeItem.unit,
       )
     : detailRecords
+
+  const hasInsight = isLargeScreen && (detailRecords?.length ?? 0) > 0
+  const insightExpanded = hasInsight && insightOpen
+  const insightMounted = hasInsight && (insightOpen || insightClosing)
+  // 押してから読み込むと、広がる動きにグラフが間に合わない。詳細を出したら先に読む。
+  // 間に合わなかったときと失敗したときは、lazy の読み込みに任せる
+  const [LoadedTrendPanel, setLoadedTrendPanel] =
+    useState<TrendPanelComponent | null>(null)
+  const FolderTrendPanel = LoadedTrendPanel ?? LazyFolderTrendPanel
+  const shouldPreloadTrend = active && hasInsight && detailFolder != null
+  useEffect(() => {
+    if (!shouldPreloadTrend) return
+    let cancelled = false
+    loadFolderTrendPanel().then(
+      (m) => {
+        if (!cancelled) setLoadedTrendPanel(() => m.default)
+      },
+      () => {},
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [shouldPreloadTrend])
+  const toggleInsight = () => {
+    setInsightOpen(!insightOpen)
+    setInsightClosing(insightOpen)
+    // 表が隠れたまま絞り込みだけが残らないようにする
+    setStoreItemKey(null)
+  }
 
   const focusRecordFromChart = useCallback((recordId: string | null) => {
     setFocusedRecordId(recordId)
@@ -859,7 +893,11 @@ export function FoldersPage({
     setChangedRecord(record)
     setFocusedRecordId(record.id)
     // 絞り込みで隠れる記録なら、すべて表示に戻す
-    if (groupKeyOf(groupOf(record), record.unit) !== groupKey) setGroupKey(null)
+    const key = storeItemKeyOf({
+      folderId: record.folder_id,
+      unit: record.unit,
+    })
+    if (key !== storeItemKey) setStoreItemKey(null)
   }
   useEffect(() => {
     if (changedRecord) scrollToRecord(recordListRef.current, changedRecord.id)
@@ -1110,33 +1148,23 @@ export function FoldersPage({
             {detailName}
           </h2>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {isLargeScreen && editButtons}
-            {canShowTrend && (
+            {hasInsight && (
               <Button
-                variant="accent"
-                aria-expanded={trendOpen}
+                // 閉じている間はアイコンの色だけで目立たせ、青地は開いている印にする
+                variant={insightOpen ? 'accent' : 'secondary'}
+                aria-expanded={insightOpen}
                 className="max-xl:px-3"
-                onClick={() => {
-                  if (trendOpen) setGroupKey(null)
-                  setTrendOpen(!trendOpen)
-                }}
+                onClick={toggleInsight}
               >
-                <ChartLine aria-hidden="true" className="h-4 w-4" />
-                {/* 長いほうの幅を常に取り、開閉しても隣のボタンを動かさない */}
-                <span className="grid">
-                  <span
-                    className={`col-start-1 row-start-1 ${trendOpen ? 'invisible' : ''}`}
-                  >
-                    推移を見る
-                  </span>
-                  <span
-                    className={`col-start-1 row-start-1 ${trendOpen ? '' : 'invisible'}`}
-                  >
-                    推移を閉じる
-                  </span>
-                </span>
+                <ChartLine
+                  aria-hidden="true"
+                  className="h-4 w-4 text-[var(--rm-primary)]"
+                />
+                {detailFolder ? '推移' : '品目別'}
+                {insightOpen ? 'を閉じる' : 'を見る'}
               </Button>
             )}
+            {isLargeScreen && editButtons}
             <Button onClick={openAddRecord} className="lg:max-xl:px-3">
               <Plus aria-hidden="true" className="h-4 w-4 lg:max-xl:hidden" />
               記録を追加
@@ -1171,92 +1199,80 @@ export function FoldersPage({
           </EmptyState>
         </div>
       ) : (
-        // 広い画面では、左に店別か品目別の単価、右に記録。推移を開くと、その上にグラフを足す
+        // 広い画面では、上にグラフ、左下に表、右下に記録の3枠。閉じている間は
+        // グラフの行と表の列を 0fr にしておき、開くときに記録を押しながら広げる
         <div
-          className={`grid gap-4 split:flex-1 ${
-            showTrend
-              ? 'split:min-h-[32rem] split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] split:grid-rows-[minmax(18rem,1.3fr)_minmax(13rem,1fr)]'
-              : `split:min-h-0 split:grid-rows-[minmax(0,1fr)] ${
-                  detailFolder
-                    ? 'split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
-                    : 'split:grid-cols-2'
-                }`
+          className={`grid gap-4 transition-[grid-template-columns,grid-template-rows,min-height] duration-300 ease-out split:flex-1 split:gap-0 ${
+            !insightExpanded
+              ? 'split:min-h-0 split:grid-cols-[0fr_1fr] split:grid-rows-[0fr_1fr]'
+              : detailFolder
+                ? 'split:min-h-[32rem] split:grid-cols-[2fr_3fr] split:grid-rows-[1.3fr_1fr]'
+                : 'split:min-h-0 split:grid-cols-[1fr_1fr] split:grid-rows-[0fr_1fr]'
           }`}
         >
-          {showTrend && detailFolder && (
-            <Suspense
-              fallback={
-                <div className={`${cardClass} split:col-span-2`}>
-                  <LoadingMessage />
-                </div>
-              }
-            >
-              <FolderTrendPanel
-                folderId={detailFolder.id}
-                records={detailRecords}
-                selection={chartSelection}
-                revealRecord={changedRecord}
-                initialStore={
-                  selectedGroup && {
-                    name: selectedGroup.group,
-                    unit: selectedGroup.unit,
-                  }
-                }
-                layout="folder"
-              />
-            </Suspense>
-          )}
-          {isLargeScreen && !showTrend && (
-            // 品目の詳細で縦に並ぶ幅では、記録の一覧を優先して出さない
+          {insightMounted && (
             <div
-              className={`min-h-0 min-w-0 split:overflow-y-auto ${
-                detailFolder ? 'max-split:hidden' : ''
+              className={`split:contents [&_section]:transition-opacity [&_section]:duration-300 ${
+                insightExpanded
+                  ? '[&_section]:starting:opacity-0'
+                  : '[&_section]:opacity-0'
               }`}
             >
-              <PriceSummaryTable
-                title={detailFolder ? '店別の単価' : '品目別の単価'}
-                note={
-                  detailFolder && groupsShareUnit
-                    ? priceBasisLabel(groups[0].unit, groups[0].basis)
-                    : undefined
-                }
-                nameLabel={detailFolder ? '店' : '品目'}
-                hint={`${detailFolder ? '店' : '品目'}を選ぶと記録を絞り込みます`}
-                rows={groups.map((g) => ({
-                  key: groupKeyOf(g.group, g.unit),
-                  name: groupNameOf(g.group),
-                  unitText:
-                    detailFolder && groupsShareUnit
-                      ? undefined
-                      : priceBasisLabel(g.unit, g.basis),
-                  count: g.count,
-                  avg: g.avg,
-                  min: g.min,
-                }))}
-                selectedKey={selectedGroup ? groupKey : null}
-                onSelect={setGroupKey}
-              />
+              {detailFolder ? (
+                <Suspense
+                  fallback={
+                    <div className="split:col-span-2 split:overflow-hidden">
+                      <div className={`${cardClass} split:mb-4`}>
+                        <LoadingMessage />
+                      </div>
+                    </div>
+                  }
+                >
+                  <FolderTrendPanel
+                    folderId={detailFolder.id}
+                    records={detailRecords}
+                    selection={chartSelection}
+                    revealRecord={changedRecord}
+                    layout="folder"
+                  />
+                </Suspense>
+              ) : (
+                <div className="split:row-start-2 split:min-h-0 split:overflow-hidden">
+                  <PriceSummaryTable
+                    title="品目別の単価"
+                    nameLabel="品目"
+                    hint="品目を選ぶと記録を絞り込みます"
+                    rows={storeItems.map((item) => ({
+                      key: storeItemKeyOf(item),
+                      name: folderNames.get(item.folderId) ?? '—',
+                      unitText: priceBasisLabel(item.unit, item.basis),
+                      count: item.count,
+                      avg: item.avg,
+                      min: item.min,
+                    }))}
+                    selectedKey={storeItem ? storeItemKey : null}
+                    onSelect={setStoreItemKey}
+                    className={INSIGHT_TABLE_CLASS}
+                  />
+                </div>
+              )}
             </div>
           )}
           <div
-            className={`${cardClass} flex min-h-0 flex-col ${
-              showTrend
-                ? 'split:col-start-2 split:row-start-2'
-                : 'split:max-h-full split:self-start'
-            }`}
+            className={`${cardClass} flex min-h-0 flex-col split:col-start-2 split:row-start-2 split:max-h-full split:self-start`}
           >
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="font-bold">
                 記録
                 <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
-                  {listGroup && `${groupNameOf(listGroup.group)} `}
+                  {storeItem && `${folderNames.get(storeItem.folderId) ?? ''} `}
                   {listedRecords.length}件
                 </span>
               </h3>
-              {listGroup && (
+              {storeItem && (
                 <button
                   type="button"
-                  onClick={() => setGroupKey(null)}
+                  onClick={() => setStoreItemKey(null)}
                   className="rounded-sm text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
                 >
                   すべて表示
@@ -1276,9 +1292,15 @@ export function FoldersPage({
                       ? record.store_name
                       : (folderNames.get(record.folder_id) ?? '—')
                   }
-                  focused={showTrend && record.id === focusedRecordId}
+                  focused={
+                    insightExpanded &&
+                    detailFolder != null &&
+                    record.id === focusedRecordId
+                  }
                   onHover={
-                    showTrend ? () => setFocusedRecordId(record.id) : undefined
+                    insightExpanded && detailFolder
+                      ? () => setFocusedRecordId(record.id)
+                      : undefined
                   }
                   onCopy={() => handleCopyRecord(record)}
                   onEdit={() => setEditingRecord(record)}
@@ -1305,7 +1327,9 @@ export function FoldersPage({
       <div
         className={
           isLargeScreen
-            ? `grid h-[calc(100dvh-3rem)] gap-4 ${
+            ? `mx-auto grid h-[calc(100dvh-3rem)] gap-4 transition-[max-width] duration-300 ease-out ${
+                showDetail && !insightExpanded ? 'max-w-[70rem]' : 'max-w-full'
+              } ${
                 showDetail
                   ? 'grid-cols-[17rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)]'
                   : 'grid-cols-1'

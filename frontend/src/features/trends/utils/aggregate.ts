@@ -78,6 +78,26 @@ export function toChronologicalChartData(
   }))
 }
 
+/**
+ * グラフの横軸に出す日付。入りきる数だけを、最新の点から同じ間隔で選ぶ。
+ * 年は、出すもののうち最初と、年が変わったところだけに付ける。出さない点は null
+ */
+export function dateAxisLabels(
+  dates: string[],
+  maxLabels: number,
+): (string | null)[] {
+  const step = Math.max(1, Math.ceil(dates.length / maxLabels))
+  let previous = ''
+  return dates.map((date, index) => {
+    if ((dates.length - 1 - index) % step !== 0 || date === previous) return null
+    const [year, month, day] = date.split('-')
+    const sameYear = previous.startsWith(`${year}-`)
+    previous = date
+    const monthDay = `${Number(month)}/${Number(day)}`
+    return sameYear ? monthDay : `${year}/${monthDay}`
+  })
+}
+
 /** Recharts 用: 日付行 × 店舗列（欠けは null） */
 export function toMultiStoreChartData(points: TrendPoint[]): {
   dates: string[]
@@ -127,9 +147,8 @@ export function summarizeByStore(points: TrendPoint[]): StoreSummary[] {
   return summaries.sort((a, b) => a.store.localeCompare(b.store, 'ja'))
 }
 
-export type GroupSummary = {
-  /** 品目のIDか店の名前 */
-  group: string
+export type FolderSummary = {
+  folderId: string
   unit: PriceUnit
   basis: PriceBasis
   count: number
@@ -137,17 +156,14 @@ export type GroupSummary = {
   min: number
 }
 
-/** 品目別・店別の件数・平均・最安。単位が違う記録は混ぜず、別の行にする。件数の多い順 */
-export function summarizeByGroup(
-  records: PriceRecord[],
-  groupOf: (record: PriceRecord) => string,
-): GroupSummary[] {
+/** 品目別の件数・平均・最安。単位が違う記録は混ぜず、別の行にする。件数の多い順 */
+export function summarizeByFolder(records: PriceRecord[]): FolderSummary[] {
   const groups = new Map<string, PriceRecord[]>()
   for (const record of records) {
-    const key = JSON.stringify([groupOf(record), record.unit])
+    const key = JSON.stringify([record.folder_id, record.unit])
     groups.set(key, [...(groups.get(key) ?? []), record])
   }
-  const summaries: GroupSummary[] = []
+  const summaries: FolderSummary[] = []
   for (const [first, ...rest] of groups.values()) {
     const unit = first.unit
     const basis: PriceBasis = supportsPerHundred(unit) ? 'per_100' : 'per_unit'
@@ -156,7 +172,7 @@ export function summarizeByGroup(
     )
     if (values.length === 0) continue
     summaries.push({
-      group: groupOf(first),
+      folderId: first.folder_id,
       unit,
       basis,
       count: values.length,
