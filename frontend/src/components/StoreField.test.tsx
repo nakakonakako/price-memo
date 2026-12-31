@@ -87,17 +87,17 @@ describe('StoreField BL-11 store candidates', () => {
 
     const input = screen.getByPlaceholderText('比較')
     openDropdown(input)
-    expect(screen.getByRole('button', { name: '店A' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'セブンイレブン' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: '店A' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'セブンイレブン' })).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: /を店舗に登録/ }),
+      screen.queryByRole('option', { name: /を店に追加/ }),
     ).toBeNull()
 
     fireEvent.change(input, { target: { value: 'せぶん' } })
-    expect(screen.getByRole('button', { name: 'セブンイレブン' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '店A' })).toBeNull()
+    expect(screen.getByRole('option', { name: 'セブンイレブン' })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: '店A' })).toBeNull()
     expect(
-      screen.queryByRole('button', { name: /を店舗に登録/ }),
+      screen.queryByRole('option', { name: /を店に追加/ }),
     ).toBeNull()
   })
 
@@ -111,12 +111,12 @@ describe('StoreField BL-11 store candidates', () => {
       />,
     )
 
-    openDropdown(screen.getByPlaceholderText('店舗名で検索'))
+    openDropdown(screen.getByPlaceholderText('店名を入力'))
     expect(
-      screen.getByText('この品目の記録にある店舗がありません。'),
+      screen.getByText('記録のある店がありません。'),
     ).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: /を店舗に登録/ }),
+      screen.queryByRole('option', { name: /を店に追加/ }),
     ).toBeNull()
   })
 
@@ -128,18 +128,94 @@ describe('StoreField BL-11 store candidates', () => {
       expect(getStoresCached).toHaveBeenCalled()
     })
 
-    const input = screen.getByPlaceholderText('店舗名で検索')
+    const input = screen.getByPlaceholderText('店名を入力')
     openDropdown(input)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'セブンイレブン' })).toBeTruthy()
+      expect(screen.getByRole('option', { name: 'セブンイレブン' })).toBeTruthy()
     })
-    expect(screen.getByRole('button', { name: 'ローソン' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'ローソン' })).toBeTruthy()
 
-    fireEvent.change(input, { target: { value: '新規店舗' } })
+    fireEvent.change(input, { target: { value: '新規店' } })
     expect(
-      screen.getByRole('button', { name: '「新規店舗」を店舗に登録' }),
+      screen.getByRole('option', { name: '「新規店」を店に追加' }),
     ).toBeTruthy()
+  })
+})
+
+describe('StoreField typed names', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    getStoresCached.mockResolvedValue(masterStores)
+    peekStoresCache.mockReturnValue(undefined)
+  })
+
+  function Harness({ restricted = false }: { restricted?: boolean }) {
+    const [value, setValue] = useState('')
+    return (
+      <>
+        <StoreField
+          value={value}
+          onChange={setValue}
+          {...(restricted
+            ? { allowRegister: false, candidateNames: ['店A', '店B'] }
+            : {})}
+        />
+        <output>{value}</output>
+      </>
+    )
+  }
+  const shown = () => (screen.getByRole('combobox') as HTMLInputElement).value
+  const value = () => screen.getByRole('status').textContent
+
+  it('takes the typed name as the value without picking a candidate', async () => {
+    render(<Harness />)
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    await screen.findByRole('option', { name: 'ローソン' })
+
+    fireEvent.change(input, { target: { value: '新しい店' } })
+    expect(value()).toBe('新しい店')
+    fireEvent.blur(input)
+    expect(shown()).toBe('新しい店')
+    expect(screen.queryByRole('option')).toBeNull()
+
+    // 表記ゆれは登録済みの店名にそろえる
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'ろーそん' } })
+    fireEvent.blur(input)
+    expect(value()).toBe('ローソン')
+    expect(shown()).toBe('ローソン')
+  })
+
+  it('only accepts an existing name when registering is off', () => {
+    render(<Harness restricted />)
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '店A' } })
+    expect(value()).toBe('店A')
+    fireEvent.change(input, { target: { value: '店' } })
+    fireEvent.blur(input)
+    expect(value()).toBe('店A')
+    expect(shown()).toBe('店A')
+  })
+
+  it('picks with the arrow keys and Enter', () => {
+    render(<Harness restricted />)
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(input.getAttribute('aria-activedescendant')).toBe(
+      screen.getByRole('option', { name: '店B' }).id,
+    )
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(value()).toBe('店B')
+    expect(screen.queryByRole('option')).toBeNull()
   })
 })
 
@@ -162,7 +238,7 @@ describe('StoreField clearable compare store', () => {
           value={value}
           onChange={setValue}
           clearable
-          clearAriaLabel="比較店舗をクリア"
+          clearAriaLabel="比較店をクリア"
           candidateNames={['セブンイレブン']}
           allowRegister={false}
         />
@@ -171,11 +247,38 @@ describe('StoreField clearable compare store', () => {
 
     render(<Harness />)
 
-    fireEvent.click(screen.getByRole('button', { name: '比較店舗をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: '比較店をクリア' }))
     expect(
-      screen.queryByRole('button', { name: '比較店舗をクリア' }),
+      screen.queryByRole('button', { name: '比較店をクリア' }),
     ).toBeNull()
-    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('')
+    expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('')
+  })
+
+  it('opens the candidates right after clearing, ready to choose again', () => {
+    function Wrapper() {
+      const [value, setValue] = useState('店A')
+      return (
+        <StoreField
+          value={value}
+          onChange={setValue}
+          clearable
+          clearAriaLabel="比較店をクリア"
+          candidateNames={['店A', '店B']}
+          allowRegister={false}
+        />
+      )
+    }
+    render(<Wrapper />)
+
+    fireEvent.click(screen.getByRole('button', { name: '比較店をクリア' }))
+    expect(document.activeElement).toBe(screen.getByRole('combobox'))
+    expect(screen.getByRole('option', { name: '店A' })).toBeTruthy()
+
+    // 選んで閉じたあとも、入力欄を押せばもう一度開く
+    fireEvent.click(screen.getByRole('option', { name: '店B' }))
+    expect(screen.queryByRole('option', { name: '店A' })).toBeNull()
+    fireEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByRole('option', { name: '店B' })).toBeTruthy()
   })
 
   it('clears in-progress search text and selected value', () => {
@@ -187,7 +290,7 @@ describe('StoreField clearable compare store', () => {
           onChange={setValue}
           clearable
           clearFitsInput
-          clearAriaLabel="比較店舗をクリア"
+          clearAriaLabel="比較店をクリア"
           candidateNames={['店A', '店B']}
           allowRegister={false}
         />
@@ -199,9 +302,9 @@ describe('StoreField clearable compare store', () => {
     const input = screen.getByDisplayValue('店A')
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: '店' } })
-    expect(screen.getByRole('button', { name: '比較店舗をクリア' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '比較店をクリア' })).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: '比較店舗をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: '比較店をクリア' }))
     expect((input as HTMLInputElement).value).toBe('')
   })
 
@@ -212,13 +315,13 @@ describe('StoreField clearable compare store', () => {
         onChange={vi.fn()}
         clearable
         clearFitsInput
-        clearAriaLabel="比較店舗をクリア"
+        clearAriaLabel="比較店をクリア"
         candidateNames={['店A']}
         allowRegister={false}
       />,
     )
 
-    const clear = screen.getByRole('button', { name: '比較店舗をクリア' })
+    const clear = screen.getByRole('button', { name: '比較店をクリア' })
     expect(clear.className.includes('inset-y-0')).toBe(true)
     expect(clear.className.includes('h-11')).toBe(false)
   })
@@ -229,13 +332,13 @@ describe('StoreField clearable compare store', () => {
         value="店A"
         onChange={vi.fn()}
         clearable
-        clearAriaLabel="比較店舗をクリア"
+        clearAriaLabel="比較店をクリア"
         candidateNames={['店A']}
         allowRegister={false}
       />,
     )
 
-    const clear = screen.getByRole('button', { name: '比較店舗をクリア' })
+    const clear = screen.getByRole('button', { name: '比較店をクリア' })
     expect(clear.className.includes('h-11')).toBe(true)
   })
 
@@ -244,7 +347,7 @@ describe('StoreField clearable compare store', () => {
       <StoreField value="セブンイレブン" onChange={vi.fn()} candidateNames={['セブンイレブン']} />,
     )
     expect(
-      screen.queryByRole('button', { name: '比較店舗をクリア' }),
+      screen.queryByRole('button', { name: '比較店をクリア' }),
     ).toBeNull()
     expect(screen.queryByRole('button', { name: 'クリア' })).toBeNull()
   })

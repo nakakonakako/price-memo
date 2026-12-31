@@ -3,8 +3,11 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import { AuthProvider } from '@/contexts/AuthContext'
+import { AppToaster } from '@/components/AppToaster'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
 import { isUserInteracting } from '@/lib/appUpdate'
+import { installBackLayers } from '@/lib/backLayers'
+import { installNumberInputWheelGuard } from '@/lib/numberInputWheel'
 
 // Edits are saved to the server as they happen; only an open form or dialog
 // holds work that an automatic reload could discard.
@@ -21,10 +24,14 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload()
 })
 
+installNumberInputWheelGuard()
+installBackLayers()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
       <App />
+      <AppToaster />
       <AppUpdatePrompt isBusy={isBusy} />
     </AuthProvider>
   </StrictMode>,

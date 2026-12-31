@@ -6,6 +6,9 @@ import { createVisibleLoadTracker } from '@/lib/visibleLoad'
 import { getCatalogRevisions } from '@/lib/catalogSync'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
 import { useExternalCatalogRefresh } from '@/hooks/useExternalCatalogRefresh'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { ErrorMessage } from '@/components/ui/ErrorMessage'
+import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { toUserMessage } from '@/lib/userError'
 import { FolderTrendPanel } from './FolderTrendPanel'
 
@@ -93,7 +96,7 @@ export function TrendsPage({ active = true }: { active?: boolean }) {
           generation === resumeRefreshGenerationRef.current &&
           getCurrentAuthUserId() === userIdAtStart
         ) {
-          setError(toUserMessage(err, 'フォルダの取得に失敗しました。'))
+          setError(toUserMessage(err, '品目の取得に失敗しました。'))
         }
       } finally {
         if (
@@ -140,23 +143,28 @@ export function TrendsPage({ active = true }: { active?: boolean }) {
       .catch(() => {})
   }, [active])
 
-  const fieldClass =
-    'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500'
-
   return (
-    <section className="space-y-4">
+    <section className="space-y-2">
+      {/* 画面の名前は下のタブで分かる */}
+      <h2 className="sr-only">値段推移</h2>
       {foldersLoading ? (
-        <p className="text-sm text-stone-500">フォルダを読み込み中...</p>
+        <LoadingMessage>品目を読み込み中...</LoadingMessage>
       ) : folders.length === 0 ? (
-        <p className="rounded-md border border-dashed border-stone-300 bg-white/60 px-4 py-8 text-center text-sm text-stone-500">
-          記録がありません
-        </p>
+        error ? (
+          <ErrorMessage>{error}</ErrorMessage>
+        ) : (
+          <EmptyState title="まだ記録がありません">
+            「フォルダ」で品目を追加して値段を記録すると、単価の移り変わりが分かります。
+          </EmptyState>
+        )
       ) : (
         <>
-          <label className="block max-w-md space-y-1">
-            <span className="text-xs font-medium text-stone-500">フォルダ</span>
+          <label className="flex max-w-md items-center gap-2">
+            <span className="shrink-0 text-sm text-[var(--rm-text-secondary)]">
+              品目
+            </span>
             <select
-              className={fieldClass}
+              className="rm-field w-full min-w-0 px-3 py-2 text-sm font-bold"
               value={folderId ?? ''}
               onChange={(e) => setFolderId(e.target.value)}
             >
@@ -168,11 +176,7 @@ export function TrendsPage({ active = true }: { active?: boolean }) {
             </select>
           </label>
 
-          {error && (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
 
           {folderId && (
             <FolderTrendPanel folderId={folderId} resumeSyncActive={active} />

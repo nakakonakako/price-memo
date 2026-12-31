@@ -2,7 +2,9 @@ import type { PriceRecord, PriceUnit } from '@/features/records/types'
 import {
   perHundredPrice,
   supportsPerHundred,
+  unitLabel,
   unitPrice,
+  unitsByUse,
 } from '@/features/records/utils/unitPrice'
 
 export type PriceBasis = 'per_unit' | 'per_100'
@@ -25,20 +27,7 @@ export type StoreSummary = {
 }
 
 export function dominantUnit(records: PriceRecord[]): PriceUnit | null {
-  if (records.length === 0) return null
-  const counts = new Map<PriceUnit, number>()
-  for (const r of records) {
-    counts.set(r.unit, (counts.get(r.unit) ?? 0) + 1)
-  }
-  let best: PriceUnit | null = null
-  let bestCount = -1
-  for (const [unit, count] of counts) {
-    if (count > bestCount) {
-      best = unit
-      bestCount = count
-    }
-  }
-  return best
+  return unitsByUse(records)[0] ?? null
 }
 
 export function recordValue(
@@ -89,31 +78,27 @@ export function toChronologicalChartData(
   }))
 }
 
-/** Recharts 用: 日付行 × 店舗列（欠けは null） */
-export function toMultiStoreChartData(
-  points: TrendPoint[],
-): { dates: string[]; stores: string[]; rows: Record<string, string | number | null>[] } {
-  const stores = [...new Set(points.map((p) => p.store))].sort((a, b) =>
-    a.localeCompare(b, 'ja'),
-  )
-  const dates = [...new Set(points.map((p) => p.date))].sort()
-  const rows = dates.map((date) => {
-    const row: Record<string, string | number | null> = { date }
-    for (const store of stores) {
-      const matches = points.filter((p) => p.date === date && p.store === store)
-      if (matches.length === 0) {
-        row[store] = null
-      } else {
-        // 同日同店が複数なら平均
-        row[store] =
-          matches.reduce((sum, p) => sum + p.value, 0) / matches.length
-      }
-    }
-    return row
+/**
+ * グラフの横軸に出す日付。入りきる数だけを、最新の点から同じ間隔で選ぶ。
+ * 年は、出すもののうち最初と、年が変わったところだけに付ける。出さない点は null
+ */
+export function dateAxisLabels(
+  dates: string[],
+  maxLabels: number,
+): (string | null)[] {
+  const step = Math.max(1, Math.ceil(dates.length / maxLabels))
+  let previous = ''
+  return dates.map((date, index) => {
+    if ((dates.length - 1 - index) % step !== 0 || date === previous) return null
+    const [year, month, day] = date.split('-')
+    const sameYear = previous.startsWith(`${year}-`)
+    previous = date
+    const monthDay = `${Number(month)}/${Number(day)}`
+    return sameYear ? monthDay : `${year}/${monthDay}`
   })
-  return { dates, stores, rows }
 }
 
+/** Recharts 用: 日付行 × 店舗列（欠けは null） */
 export function summarizeByStore(points: TrendPoint[]): StoreSummary[] {
   const byStore = new Map<string, TrendPoint[]>()
   for (const p of points) {
@@ -136,13 +121,53 @@ export function summarizeByStore(points: TrendPoint[]): StoreSummary[] {
   return summaries.sort((a, b) => a.store.localeCompare(b.store, 'ja'))
 }
 
-export const STORE_COLORS = [
-  '#1c1917',
-  '#b45309',
-  '#0f766e',
-  '#1d4ed8',
-  '#7c3aed',
-  '#be123c',
-  '#365314',
-  '#9a3412',
-]
+export type FolderSummary = {
+  folderId: string
+  unit: PriceUnit
+  basis: PriceBasis
+  count: number
+  avg: number
+  min: number
+}
+
+/** 品目別の件数・平均・最安。単位が違う記録は混ぜず、別の行にする。件数の多い順 */
+export function summarizeByFolder(records: PriceRecord[]): FolderSummary[] {
+  const groups = new Map<string, PriceRecord[]>()
+  for (const record of records) {
+    const key = JSON.stringify([record.folder_id, record.unit])
+    groups.set(key, [...(groups.get(key) ?? []), record])
+  }
+  const summaries: FolderSummary[] = []
+  for (const [first, ...rest] of groups.values()) {
+    const unit = first.unit
+    const basis: PriceBasis = supportsPerHundred(unit) ? 'per_100' : 'per_unit'
+    const values = toTrendPoints([first, ...rest], unit, basis).map(
+      (point) => point.value,
+    )
+    if (values.length === 0) continue
+    summaries.push({
+      folderId: first.folder_id,
+      unit,
+      basis,
+      count: values.length,
+      avg: values.reduce((a, b) => a + b, 0) / values.length,
+      min: Math.min(...values),
+    })
+  }
+  return summaries.sort((a, b) => b.count - a.count)
+}
+
+export function priceBasisLabel(unit: PriceUnit, basis: PriceBasis): string {
+  return basis === 'per_100'
+    ? `円/100${unitLabel(unit)}`
+    : `円/${unitLabel(unit)}`
+}
+
+/**
+ * 縦軸の数字に要る幅。一番上の目盛りは切りのよい値まで上がるので、
+ * 最大の値より1桁増えることも見込む（80,001 なら 100,000）
+ */
+export function yAxisWidthFor(values: number[]): number {
+  const top = Math.ceil(Math.max(0, ...values) * 1.5)
+  return Math.max(44, String(top).length * 9 + 14)
+}

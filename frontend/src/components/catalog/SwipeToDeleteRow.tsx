@@ -162,11 +162,11 @@ export function SwipeToDeleteRow({
   return (
     <div ref={rootRef} className={`relative overflow-hidden ${className}`}>
       <div
-        className="absolute inset-y-0 right-0 flex items-stretch justify-end overflow-hidden bg-red-500"
+        className="absolute inset-y-0 right-0 flex items-stretch justify-end overflow-hidden bg-[var(--rm-danger)]"
         style={{ width: revealWidth }}
         aria-hidden={revealWidth === 0}
       >
-        <span className="flex w-[72px] shrink-0 items-center justify-center text-sm font-medium text-white pointer-events-none select-none">
+        <span className="flex w-[72px] shrink-0 items-center justify-center text-sm font-bold text-white pointer-events-none select-none">
           削除
         </span>
       </div>

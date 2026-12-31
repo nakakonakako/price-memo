@@ -4,8 +4,12 @@ import {
   supportsPerHundred,
   unitLabel,
   unitPrice,
+  unitsByUse,
 } from '@/features/records/utils/unitPrice'
-import { toTrendPoints, type PriceBasis } from '@/features/trends/utils/aggregate'
+import {
+  toTrendPoints,
+  type PriceBasis,
+} from '@/features/trends/utils/aggregate'
 
 export type FolderStats = {
   unit: PriceUnit
@@ -14,7 +18,10 @@ export type FolderStats = {
   count: number
   avg: number
   min: number
+  minStore: string
+  minDate: string
   latest: number
+  latestStore: string
   latestDate: string
 }
 
@@ -25,15 +32,6 @@ export function defaultBasis(unit: PriceUnit): PriceBasis {
 export function valueLabelFor(unit: PriceUnit, basis: PriceBasis): string {
   if (basis === 'per_100') return `円/100${unitLabel(unit)}`
   return `円/${unitLabel(unit)}`
-}
-
-export function unitsInRecords(records: PriceRecord[]): PriceUnit[] {
-  const set = new Set<string>()
-  for (const r of records) {
-    const u = r.unit.trim()
-    if (u) set.add(u)
-  }
-  return [...set].sort((a, b) => a.localeCompare(b, 'ja'))
 }
 
 export function recordsForStoreScope(
@@ -67,7 +65,12 @@ export function computeStatsForUnit(
   if (points.length === 0) return null
 
   const values = points.map((p) => p.value)
-  const latest = [...points].sort((a, b) => b.date.localeCompare(a.date))[0]
+  const byNewest = [...points].sort((a, b) => b.date.localeCompare(a.date))
+  const latest = byNewest[0]
+  // 同じ値段なら新しいほうを出す
+  const cheapest = byNewest.reduce((best, p) =>
+    p.value < best.value ? p : best,
+  )
 
   return {
     unit,
@@ -75,14 +78,17 @@ export function computeStatsForUnit(
     valueLabel: valueLabelFor(unit, basis),
     count: points.length,
     avg: values.reduce((a, b) => a + b, 0) / values.length,
-    min: Math.min(...values),
+    min: cheapest.value,
+    minStore: cheapest.store,
+    minDate: cheapest.date,
     latest: latest.value,
+    latestStore: latest.store,
     latestDate: latest.date,
   }
 }
 
 export function computeAllFolderStats(records: PriceRecord[]): FolderStats[] {
-  return unitsInRecords(records)
+  return unitsByUse(records)
     .map((unit) => computeStatsForUnit(records, unit))
     .filter((s): s is FolderStats => s != null)
 }
@@ -138,9 +144,22 @@ export function formatComparisonDiffLabel(diff: number, digits = 1): string {
   return `${formatDiff(diff, digits)}円${cheaper ? '↓' : '↑'}`
 }
 
+/** 例: 8.1円高い。表示する桁で差がなければ「同じ」 */
+export function formatDiffInWords(diff: number): string {
+  const amount = Math.abs(diff).toLocaleString('ja-JP', {
+    maximumFractionDigits: 1,
+  })
+  if (amount === '0') return '同じ'
+  return `${amount}円${diff > 0 ? '高い' : '安い'}`
+}
+
 /** Keeps long mobile diffs on one line within a ~⅓ card column. */
-export function comparisonDiffFontClass(label: string, desktop: boolean): string {
-  const base = 'max-w-full overflow-hidden text-ellipsis whitespace-nowrap tabular-nums leading-tight'
+export function comparisonDiffFontClass(
+  label: string,
+  desktop: boolean,
+): string {
+  const base =
+    'max-w-full overflow-hidden text-ellipsis whitespace-nowrap tabular-nums leading-tight'
   if (desktop) {
     return `${base} text-base sm:text-lg`
   }

@@ -1,8 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrictMode } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { applyAuthIdentity, resetAuthIdentityForTests } from '@/lib/authIdentity'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import {
+  applyAuthIdentity,
+  resetAuthIdentityForTests,
+} from '@/lib/authIdentity'
 import {
   installResumeSyncListeners,
   resetResumeSyncForTests,
@@ -19,7 +29,9 @@ vi.mock('@/hooks/useMediaQuery', () => ({
 }))
 
 vi.mock('@/components/trash/TrashDragProvider', () => ({
-  TrashDragProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  TrashDragProvider: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
   MemoTrashZone: () => null,
 }))
 
@@ -163,7 +175,7 @@ describe('FoldersPage resume sync', () => {
     render(<FoldersPage active />)
     await waitFor(() => expect(listFolders).toHaveBeenCalled())
 
-    const countButton = screen.getByRole('button', { name: 'すべての記録（0）' })
+    const countButton = screen.getByRole('button', { name: 'Aの記録' })
     fireEvent.click(countButton)
 
     listAllRecords.mockResolvedValue([recordRow('fresh', 'fresh-marker')])
@@ -192,7 +204,7 @@ describe('FoldersPage resume sync', () => {
     render(<FoldersPage active />)
     await waitFor(() => expect(listAllRecords).toHaveBeenCalledTimes(1))
 
-    fireEvent.click(screen.getByRole('button', { name: 'すべての記録（1）' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Aの記録（1件）' }))
     await waitFor(() => expect(screen.getByText('before')).toBeTruthy())
     listAllRecords.mockResolvedValue([recordRow('fresh', 'after')])
 
@@ -219,33 +231,45 @@ describe('FoldersPage resume sync', () => {
     render(<FoldersPage active />)
     await waitFor(() => expect(listFolders).toHaveBeenCalled())
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'name' } })
-    expect(screen.getByRole('combobox').value).toBe('name')
+    const isSortedByName = () =>
+      screen.queryByRole('button', { name: '並び順: 名前順' }) != null
+    fireEvent.click(screen.getByRole('button', { name: '並び順: 新しい順' }))
+    expect(isSortedByName()).toBe(true)
 
+    // 全件取得の失敗で、開いているフォルダの古い応答も破棄される
+    let releaseStaleFolder: () => void = () => {}
+    const staleFolderGate = new Promise<PriceRecord[]>((resolve) => {
+      releaseStaleFolder = () =>
+        resolve([recordRow('stale-folder', 'stale-folder-marker')])
+    })
+    listRecords.mockImplementationOnce(() => staleFolderGate)
     fireEvent.click(screen.getByText('A'))
     await waitFor(() =>
-      expect(screen.getByText('中身を読み込み中...')).toBeTruthy(),
+      expect(screen.getByText('記録を読み込み中...')).toBeTruthy(),
     )
-    expect(listRecords).not.toHaveBeenCalled()
 
     listAllRecords.mockRejectedValueOnce(new Error('resume list failed'))
     act(() => {
       triggerResumeSyncForTests()
       vi.runAllTimers()
     })
-
     await waitFor(() => expect(listAllRecords).toHaveBeenCalledTimes(2))
 
     listRecords.mockResolvedValueOnce([
-      { ...recordRow('fresh-folder', 'note'), store_name: 'fresh-folder-marker' },
+      {
+        ...recordRow('fresh-folder', 'note'),
+        store_name: 'fresh-folder-marker',
+      },
     ])
-    fireEvent.click(screen.getByText('A'))
-    fireEvent.click(screen.getByText('A'))
-    await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(1))
+    await act(async () => {
+      releaseStaleFolder()
+      await staleFolderGate
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(2))
     await waitFor(() =>
       expect(screen.getByText(/fresh-folder-marker/)).toBeTruthy(),
     )
-    expect(screen.getByRole('combobox').value).toBe('name')
 
     await act(async () => {
       releaseInitialAll()
@@ -254,7 +278,9 @@ describe('FoldersPage resume sync', () => {
     })
 
     expect(screen.queryByText('stale-initial-marker')).toBeNull()
+    expect(screen.queryByText('stale-folder-marker')).toBeNull()
     expect(screen.getByText(/fresh-folder-marker/)).toBeTruthy()
-    expect(screen.getByRole('combobox').value).toBe('name')
+    fireEvent.click(screen.getByRole('button', { name: '一覧へ戻る' }))
+    expect(isSortedByName()).toBe(true)
   })
 })

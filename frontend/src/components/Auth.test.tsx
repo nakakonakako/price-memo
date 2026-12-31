@@ -38,7 +38,7 @@ describe('Auth', () => {
     render(<Auth />)
 
     expect(
-      screen.getByText('買い物メモと商品の単価比較ができます。'),
+      screen.getByText('店頭で前の値段と比べられます'),
     ).toBeTruthy()
     expect(screen.queryByText(/機能 B/)).toBeNull()
 

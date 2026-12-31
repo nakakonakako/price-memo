@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { TrashDragPayload } from './types'
 import { useTrashDrag } from './TrashDragContext'
@@ -24,16 +18,7 @@ export function TrashDragItem({
   className = '',
   children,
 }: Props) {
-  const {
-    beginDrag,
-    moveDrag,
-    endDrag,
-    cancelDrag,
-    registerItem,
-    activeId,
-    insertBeforeId,
-    dragOverTrash,
-  } = useTrashDrag()
+  const { beginDrag, moveDrag, endDrag, cancelDrag, activeId } = useTrashDrag()
 
   const rootRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef({
@@ -51,17 +36,6 @@ export function TrashDragItem({
   const [placeholderH, setPlaceholderH] = useState(0)
 
   const isDragging = activeId === payload.id && liftStyle != null
-  const showInsertLine =
-    insertBeforeId === payload.id &&
-    activeId != null &&
-    activeId !== payload.id &&
-    !dragOverTrash
-
-  useEffect(() => {
-    registerItem(payload.id, rootRef.current)
-    return () => registerItem(payload.id, null)
-  }, [payload.id, registerItem, isDragging])
-
   const isInteractive = (target: EventTarget | null) =>
     target instanceof Element &&
     !!target.closest(
@@ -118,7 +92,7 @@ export function TrashDragItem({
         margin: 0,
       })
     }
-    moveDrag(e.clientX, e.clientY)
+    moveDrag(e.clientX, e.clientY, e.clientY - s.offsetY + s.height / 2)
   }
 
   const clearLift = () => {
@@ -155,7 +129,7 @@ export function TrashDragItem({
     isDragging && liftStyle
       ? createPortal(
           <div
-            className={`touch-none select-none shadow-xl ring-2 ring-stone-400 ${className}`}
+            className={`touch-none select-none shadow-[var(--rm-shadow-popover)] rounded-lg bg-[var(--rm-surface)] ring-2 ring-[var(--rm-primary-border)] ${className}`}
             style={liftStyle}
           >
             {children}
@@ -166,13 +140,10 @@ export function TrashDragItem({
 
   return (
     <>
-      {showInsertLine && (
-        <div className="h-1 rounded-full bg-stone-800" aria-hidden />
-      )}
       {isDragging && (
         <div
           aria-hidden
-          className="rounded-lg border-2 border-dashed border-stone-300 bg-stone-100/80"
+          className="rounded-lg border-2 border-dashed border-[var(--rm-primary-border)] bg-[var(--rm-surface-subtle)]"
           style={{ height: placeholderH }}
         />
       )}

@@ -1,39 +1,16 @@
 import { useState } from 'react'
-import { DialogShell } from '@/components/DialogShell'
-import { DataHandlingDisclosureContent } from './DataHandlingDisclosureContent'
+import { DataHandlingDialog } from './DataHandlingDialog'
 
-const DIALOG_TITLE = 'データの取り扱い'
-
-type Props = {
-  className?: string
-  linkLabel?: string
-}
-
-export function DataHandlingDisclosure({ className, linkLabel }: Props) {
+/** ログイン前の画面に置くリンク。ログイン後はサイドバーとアカウントメニューから開く */
+export function DataHandlingDisclosure({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
-  const buttonLabel = linkLabel ?? DIALOG_TITLE
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={
-          className ??
-          'text-sm text-stone-600 underline decoration-stone-300 underline-offset-2 hover:text-stone-900'
-        }
-      >
-        {buttonLabel}
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        データの取り扱い
       </button>
-      <DialogShell
-        open={open}
-        onClose={() => setOpen(false)}
-        title={DIALOG_TITLE}
-        titleId="data-handling-disclosure-title"
-        width="wide"
-      >
-        <DataHandlingDisclosureContent />
-      </DialogShell>
+      <DataHandlingDialog open={open} onClose={() => setOpen(false)} />
     </>
   )
 }

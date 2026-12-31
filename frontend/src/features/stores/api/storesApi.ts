@@ -45,7 +45,7 @@ function parseRenameStoreRpcResult(
       : null
     : data
   if (!rowValue || typeof rowValue !== 'object') {
-    throw new Error('店舗名の変更に失敗しました。')
+    throw new Error('店名の変更に失敗しました。')
   }
   const row = rowValue as Record<string, unknown>
   const id = row.id
@@ -60,11 +60,11 @@ function parseRenameStoreRpcResult(
     !id ||
     !name
   ) {
-    throw new Error('店舗名の変更に失敗しました。')
+    throw new Error('店名の変更に失敗しました。')
   }
   if (user_id !== expectedUserId) throw new StoresCacheStaleError()
   if (id !== expectedId || name !== expectedName) {
-    throw new Error('店舗名の変更に失敗しました。')
+    throw new Error('店名の変更に失敗しました。')
   }
   return { id, user_id, name, created_at }
 }
@@ -110,7 +110,7 @@ export async function createStore(name: string): Promise<PriceStore> {
   assertStoresMutationEpoch(startEpoch, user.id)
 
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('店舗名を入力してください')
+  if (!trimmed) throw new Error('店名を入力してください')
 
   assertStoresMutationEpoch(startEpoch, user.id)
 
@@ -137,7 +137,7 @@ export async function renameStore(id: string, name: string): Promise<PriceStore>
   assertStoresMutationEpoch(startEpoch, user.id)
 
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('店舗名を入力してください')
+  if (!trimmed) throw new Error('店名を入力してください')
 
   assertStoresMutationEpoch(startEpoch, user.id)
 

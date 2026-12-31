@@ -163,7 +163,7 @@ function folderCardLi(folderName: string) {
 
 function cardGestureSurface(folderName: string) {
   const li = folderCardLi(folderName)
-  const surface = li.querySelector(':scope > .flex > .min-w-0.flex-1')
+  const surface = li.querySelector('[data-memo-gesture-surface]')
   if (!surface) throw new Error(`gesture surface not found: ${folderName}`)
   return surface as HTMLElement
 }
@@ -370,7 +370,8 @@ describe('ShoppingMemoPage mobile reorder', () => {
 
     await withListItemRectsAsync(async () => {
       const surface = cardGestureSurface('A')
-      await longPressDrag(surface, 280)
+      // 2行ぶん（88px × 2）下へ動かす
+      await longPressDrag(surface, 240 + 176)
 
       await waitFor(() => {
         expect(reorderMemoItems).toHaveBeenCalledWith(
@@ -425,7 +426,7 @@ describe('ShoppingMemoPage mobile reorder', () => {
     expect(reorderMemoItems).not.toHaveBeenCalled()
   })
 
-  it('shows insertion marker before the first row while dragging upward', async () => {
+  it('moves the other rows out of the way while dragging upward', async () => {
     listMemoItems.mockResolvedValue([memoItem('folder-a', 0), memoItem('folder-b', 1)])
     reorderMemoItems.mockResolvedValue(undefined)
 
@@ -446,7 +447,13 @@ describe('ShoppingMemoPage mobile reorder', () => {
       })
 
       await waitFor(() => {
-        expect(document.querySelector('.bg-stone-800.h-1')).toBeTruthy()
+        // 1行（80px）と間隔（8px）のぶん、A が下がり B の空き枠が上がる
+        const shiftOf = (name: string) =>
+          folderCardLi(name)
+            .querySelector('[data-reorder-shift]')
+            ?.getAttribute('data-reorder-shift')
+        expect(shiftOf('A')).toBe('88')
+        expect(shiftOf('B')).toBe('-88')
       })
     })
   })
@@ -497,11 +504,11 @@ describe('ShoppingMemoPage mobile reorder', () => {
     expect(reorderMemoItems).not.toHaveBeenCalled()
   })
 
-  it('uses compact sibling row height for lifted placeholder', async () => {
+  it('keeps the lifted row its own height so the list does not move', async () => {
     listMemoItems.mockResolvedValue([memoItem('folder-a', 0), memoItem('folder-b', 1)])
     reorderMemoItems.mockResolvedValue(undefined)
 
-    const compactRowHeight = 52
+    const rowHeight = 52
 
     await withListItemRectsAsync(async () => {
       renderPage()
@@ -523,9 +530,11 @@ describe('ShoppingMemoPage mobile reorder', () => {
         const placeholder = document.querySelector(
           'li [aria-hidden="true"].border-dashed',
         ) as HTMLElement | null
-        expect(placeholder?.style.height).toBe(`${compactRowHeight}px`)
+        expect(placeholder?.style.height).toBe(`${rowHeight}px`)
+        // ほかの行の単価も隠さない
+        expect(folderCardLi('A').textContent).toContain('記録なし')
       })
-    }, compactRowHeight)
+    }, rowHeight)
   })
 
   it('does not start reorder when swiping horizontally for delete', async () => {
@@ -636,7 +645,7 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('全店舗の記録と比較')).toBeTruthy()
+      expect(screen.getByLabelText('値段')).toBeTruthy()
     })
     expect(reorderMemoItems).not.toHaveBeenCalled()
   })
@@ -666,7 +675,7 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
   })
 
-  it('keeps open state and form input after a successful compact-list reorder', async () => {
+  it('keeps open state and form input after a successful reorder', async () => {
     listMemoItems.mockResolvedValue([memoItem('folder-a', 0), memoItem('folder-b', 1)])
     reorderMemoItems.mockResolvedValue(undefined)
 
@@ -681,14 +690,12 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('全店舗の記録と比較')).toBeTruthy()
+      expect(screen.getByLabelText('値段')).toBeTruthy()
     })
 
-    const compareInput = screen.getByPlaceholderText(
-      '全店舗の記録と比較',
-    ) as HTMLInputElement
+    const priceInput = screen.getByLabelText('値段') as HTMLInputElement
     await act(async () => {
-      fireEvent.change(compareInput, { target: { value: 'テスト店' } })
+      fireEvent.change(priceInput, { target: { value: '398' } })
     })
 
     await withListItemRectsAsync(async () => {
@@ -703,11 +710,11 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('全店舗の記録と比較')).toBeTruthy()
+      expect(screen.getByLabelText('値段')).toBeTruthy()
       expect(
-        (screen.getByPlaceholderText('全店舗の記録と比較') as HTMLInputElement)
+        (screen.getByLabelText('値段') as HTMLInputElement)
           .value,
-      ).toBe('テスト店')
+      ).toBe('398')
     })
   })
 
@@ -747,5 +754,21 @@ describe('ShoppingMemoPage mobile reorder', () => {
     const addButton = screen.getByRole('button', { name: 'メモを追加' })
     expect(addButton.className).toContain('select-none')
     expect(addButton.className).toContain('[-webkit-touch-callout:none]')
+  })
+
+  it('opens the add form at the top even when pressed far down the list', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderPage()
+    const addButton = await screen.findByRole('button', { name: 'メモを追加' })
+
+    fireEvent.click(addButton)
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+    expect(document.activeElement).toBe(screen.getByLabelText('品目名'))
+
+    // もう一度押すと閉じるだけで、画面は動かさない
+    fireEvent.click(addButton)
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('品目名')).toBeNull()
+    scrollTo.mockRestore()
   })
 })

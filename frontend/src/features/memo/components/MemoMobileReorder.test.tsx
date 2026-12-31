@@ -35,6 +35,7 @@ function Row({ id, name }: { id: string; name: string }) {
       <MemoMobileReorderItemRegistrar folderId={id} rootRef={rootEl} />
       <MemoMobileReorderGestureRoot folderId={id} cardRootRef={rootRef}>
         <div data-testid={`surface-${id}`} className="rounded border p-4">
+          <span data-memo-grip data-testid={`grip-${id}`} />
           <p data-memo-compact-title>{name}</p>
         </div>
       </MemoMobileReorderGestureRoot>
@@ -287,6 +288,142 @@ describe('MemoMobileReorder long-press gestures', () => {
 
     expect(onCommit).not.toHaveBeenCalled()
   })
+
+  it('holds the page from a listener added before the touch, as iPhone needs', async () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    render(
+      <MemoMobileReorderProvider folderIds={['a', 'b']} onCommit={vi.fn()}>
+        <ul>
+          <Row id="a" name="A" />
+          <Row id="b" name="B" />
+        </ul>
+      </MemoMobileReorderProvider>,
+    )
+    // React 自身も touchmove を登録するので、止められるものだけを探す
+    const added = addSpy.mock.calls.find(
+      ([type, , opts]) =>
+        type === 'touchmove' && typeof opts === 'object' && opts.passive === false,
+    )
+    addSpy.mockRestore()
+    expect(added).toBeDefined()
+    const holdPage = added?.[1] as (e: Event) => void
+    const isHeld = () => {
+      const move = new Event('touchmove', { cancelable: true })
+      holdPage(move)
+      return move.defaultPrevented
+    }
+
+    // つまむまでは、ふつうにスクロールできる
+    expect(isHeld()).toBe(false)
+    const surface = screen.getByTestId('surface-b')
+    vi.useFakeTimers()
+    await act(async () => {
+      touchAt(surface, 'start', 200)
+      vi.advanceTimersByTime(MEMO_REORDER_LONG_PRESS_MS)
+    })
+    expect(isHeld()).toBe(true)
+    await act(async () => {
+      touchAt(surface, 'end', 200)
+    })
+    vi.useRealTimers()
+    expect(isHeld()).toBe(false)
+  })
+
+  it.each([
+    ['vertical move on the grip starts at once', 20, 10, 1],
+    ['sideways move on the grip is left to the delete swipe', 196, 60, 0],
+  ])('%s', async (_name, toY, toX, commits) => {
+    const onCommit = vi.fn()
+    const originalRect = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const base = originalRect.call(this)
+      if (this.tagName !== 'LI') return base
+      const top = Array.from(document.querySelectorAll('li')).indexOf(
+        this as HTMLLIElement,
+      ) * 88
+      return { ...base, top, bottom: top + 80, height: 80, width: 300 }
+    }
+    render(
+      <MemoMobileReorderProvider folderIds={['a', 'b']} onCommit={onCommit}>
+        <ul>
+          <Row id="a" name="A" />
+          <Row id="b" name="B" />
+        </ul>
+      </MemoMobileReorderProvider>,
+    )
+    const grip = screen.getByTestId('grip-b')
+    const at = (clientX: number, clientY: number) => ({
+      identifier: 1,
+      target: grip,
+      clientX,
+      clientY,
+    })
+    await act(async () => {
+      fireEvent.touchStart(grip, { touches: [at(10, 200)] })
+      fireEvent.touchMove(grip, { touches: [at(toX, toY)], cancelable: true })
+      fireEvent.touchEnd(grip, { touches: [], changedTouches: [at(toX, toY)] })
+    })
+    HTMLElement.prototype.getBoundingClientRect = originalRect
+
+    expect(onCommit).toHaveBeenCalledTimes(commits)
+    if (commits) expect(onCommit).toHaveBeenCalledWith('b', 'a')
+  })
+
+  // iPhone の Safari では、指の番号が負にもなる
+  it.each([0, 1877936532, -1877936532])(
+    'follows and releases a touch whose identifier is %i',
+    async (identifier) => {
+      const onCommit = vi.fn()
+      const originalRect = HTMLElement.prototype.getBoundingClientRect
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        const base = originalRect.call(this)
+        if (this.tagName !== 'LI') return base
+        const top =
+          Array.from(document.querySelectorAll('li')).indexOf(
+            this as HTMLLIElement,
+          ) * 88
+        return { ...base, top, bottom: top + 80, height: 80, width: 300 }
+      }
+      render(
+        <MemoMobileReorderProvider folderIds={['a', 'b']} onCommit={onCommit}>
+          <PhaseProbe />
+          <ul>
+            <Row id="a" name="A" />
+            <Row id="b" name="B" />
+          </ul>
+        </MemoMobileReorderProvider>,
+      )
+      const surface = screen.getByTestId('surface-b')
+      const at = (clientY: number) => ({
+        identifier,
+        target: surface,
+        clientX: 10,
+        clientY,
+      })
+      const end = { touches: [], changedTouches: [at(20)] }
+      vi.useFakeTimers()
+
+      // 軽く触れて離しただけなら、あとから枠が付かない
+      await act(async () => {
+        fireEvent.touchStart(surface, { touches: [at(200)] })
+        fireEvent.touchEnd(surface, end)
+        vi.advanceTimersByTime(MEMO_REORDER_LONG_PRESS_MS)
+      })
+      expect(screen.getByTestId('dragging').textContent).toBe('false')
+
+      await act(async () => {
+        fireEvent.touchStart(surface, { touches: [at(200)] })
+        vi.advanceTimersByTime(MEMO_REORDER_LONG_PRESS_MS)
+        fireEvent.touchMove(surface, { touches: [at(20)], cancelable: true })
+        fireEvent.touchEnd(surface, end)
+      })
+      vi.useRealTimers()
+      HTMLElement.prototype.getBoundingClientRect = originalRect
+
+      expect(onCommit).toHaveBeenCalledWith('b', 'a')
+      expect(screen.getByTestId('dragging').textContent).toBe('false')
+    },
+  )
 
   it('removes document capture listeners exactly once on terminal touchend', async () => {
     const addSpy = vi.spyOn(document, 'addEventListener')

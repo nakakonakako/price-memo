@@ -8,13 +8,16 @@ import {
   type ReactNode,
 } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { toast } from 'sonner'
 import { Auth } from '@/components/Auth'
 import { MainLayout, type TabId } from '@/components/MainLayout'
+import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { useAuth } from '@/contexts/AuthContext'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { FolderDetailRequest } from '@/features/folders/folderDetailRequest'
 import { ShoppingMemoPage } from '@/features/memo/components/ShoppingMemoPage'
-import { DataManagementPage } from '@/features/data-management/components/DataManagementPage'
+import { DataDeletionDialog } from '@/features/data-management/components/DataDeletionDialog'
+import { DataHandlingDialog } from '@/features/data-management/components/DataHandlingDialog'
 import { installResumeSyncListeners } from '@/lib/resumeSync'
 import {
   clearPendingExternalSync,
@@ -32,11 +35,6 @@ const FoldersPage = lazy(() =>
 const TrendsPage = lazy(() =>
   import('@/features/trends/components/TrendsPage').then((m) => ({
     default: m.TrendsPage,
-  })),
-)
-const HowToPage = lazy(() =>
-  import('@/features/guide/components/HowToPage').then((m) => ({
-    default: m.HowToPage,
   })),
 )
 
@@ -58,7 +56,7 @@ function TabPanel({
 }
 
 function TabFallback() {
-  return <p className="text-sm text-stone-500">読み込み中...</p>
+  return <LoadingMessage />
 }
 
 function AuthenticatedApp({
@@ -70,13 +68,14 @@ function AuthenticatedApp({
 }) {
   const [tab, setTab] = useState<TabId>('memo')
   const [dataGeneration, setDataGeneration] = useState(0)
-  const [dataDeletionNotice, setDataDeletionNotice] = useState<string | null>(null)
+  const [accountDialog, setAccountDialog] = useState<
+    'dataHandling' | 'deletion' | null
+  >(null)
+  const closeAccountDialog = useCallback(() => setAccountDialog(null), [])
   const [visited, setVisited] = useState<Record<TabId, boolean>>({
     memo: true,
     folders: false,
     trends: false,
-    howto: false,
-    data: false,
   })
   const isLargeScreen = useMediaQuery('(min-width: 1024px)')
   const [folderDetailRequest, setFolderDetailRequest] =
@@ -87,16 +86,21 @@ function AuthenticatedApp({
   const changeTab = (nextTab: TabId) => {
     const next = isLargeScreen && nextTab === 'trends' ? 'folders' : nextTab
     setTab(next)
-    setDataDeletionNotice(null)
     setVisited((prev) => (prev[next] ? prev : { ...prev, [next]: true }))
   }
+  const memoScrollRef = useRef(0)
   const requestFolderDetail = (folderId: string) => {
+    memoScrollRef.current = window.scrollY
     folderDetailRequestSeq.current += 1
     setFolderDetailRequest({
       id: folderDetailRequestSeq.current,
       folderId,
     })
     changeTab('folders')
+  }
+  const returnToMemo = () => {
+    changeTab('memo')
+    requestAnimationFrame(() => window.scrollTo(0, memoScrollRef.current))
   }
   const handleFolderDetailRequestHandled = useCallback((requestId: number) => {
     setFolderDetailRequest((current) =>
@@ -108,7 +112,8 @@ function AuthenticatedApp({
     setTab('memo')
     setFolderDetailRequest(null)
     setVisited((prev) => ({ ...prev, memo: true }))
-    setDataDeletionNotice('price-memoのデータを削除しました。')
+    setAccountDialog(null)
+    toast.success('データを削除しました')
   }, [])
 
   useEffect(() => installResumeSyncListeners(), [])
@@ -142,17 +147,11 @@ function AuthenticatedApp({
       activeTab={activeTab}
       onTabChange={changeTab}
       userLabel={session.user.email ?? 'ユーザー'}
-      onLogout={logout}
+      onLogout={() => void logout()}
+      onOpenDataHandling={() => setAccountDialog('dataHandling')}
+      onOpenDeletion={() => setAccountDialog('deletion')}
       hiddenTabs={isLargeScreen ? ['trends'] : []}
     >
-      {dataDeletionNotice && (
-        <p
-          role="status"
-          className="mb-5 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800"
-        >
-          {dataDeletionNotice}
-        </p>
-      )}
       <TabPanel active={activeTab === 'memo'} key={`memo-${dataGeneration}`}>
         <ShoppingMemoPage
           active={activeTab === 'memo'}
@@ -166,6 +165,7 @@ function AuthenticatedApp({
               active={activeTab === 'folders'}
               folderDetailRequest={folderDetailRequest}
               onFolderDetailRequestHandled={handleFolderDetailRequestHandled}
+              onBackToMemo={returnToMemo}
             />
           </Suspense>
         </TabPanel>
@@ -177,18 +177,15 @@ function AuthenticatedApp({
           </Suspense>
         </TabPanel>
       )}
-      {(visited.howto || activeTab === 'howto') && (
-        <TabPanel active={activeTab === 'howto'}>
-          <Suspense fallback={<TabFallback />}>
-            <HowToPage />
-          </Suspense>
-        </TabPanel>
-      )}
-      {(visited.data || activeTab === 'data') && (
-        <TabPanel active={activeTab === 'data'}>
-          <DataManagementPage onDataDeleted={handleMyDataDeleted} />
-        </TabPanel>
-      )}
+      <DataHandlingDialog
+        open={accountDialog === 'dataHandling'}
+        onClose={closeAccountDialog}
+      />
+      <DataDeletionDialog
+        open={accountDialog === 'deletion'}
+        onClose={closeAccountDialog}
+        onDataDeleted={handleMyDataDeleted}
+      />
     </MainLayout>
   )
 }
@@ -198,8 +195,8 @@ export default function App() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-stone-500">
-        読み込み中...
+      <div className="flex min-h-dvh items-center justify-center">
+        <LoadingMessage />
       </div>
     )
   }

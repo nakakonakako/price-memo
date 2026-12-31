@@ -43,10 +43,10 @@ export function toUserMessage(
     /duplicate key|unique constraint|already exists/i.test(blob)
   ) {
     if (/price_folders|user_id_name|folders.*name/i.test(blob)) {
-      return '同じ名前のフォルダがすでにあります。別の名前にするか、既存のフォルダを選んでください。'
+      return '同じ名前の品目がすでにあります。別の名前にするか、登録済みの品目を選んでください。'
     }
     if (/price_stores|stores.*name/i.test(blob)) {
-      return '同じ名前の店舗がすでにあります。別の名前にしてください。'
+      return '同じ名前の店がすでにあります。別の名前にしてください。'
     }
     return 'すでに同じ内容が登録されています。'
   }

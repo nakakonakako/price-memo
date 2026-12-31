@@ -1,4 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { DateInput } from '@/components/DateInput'
 import { FolderField } from '@/components/FolderField'
 import { StoreField } from '@/components/StoreField'
@@ -15,6 +19,8 @@ import { toUserMessage } from '@/lib/userError'
 import {
   emptyRecordForm,
   parseRecordForm,
+  validateRecordForm,
+  type RecordFormErrors,
   type RecordFormState,
 } from './recordFormUtils'
 
@@ -36,7 +42,10 @@ type Props = {
   fixedStoreName?: string
   /** Inline folder search/create for store-origin record create. */
   folderPicker?: FolderPickerProps
+  /** この品目で使われている単位。多い順 */
   preferredUnits?: PriceUnit[]
+  /** 単位を選ぶまでは、一番使われている単位にしておく */
+  autoUnit?: boolean
   busy?: boolean
   submitLabel?: string
   mode?: 'create' | 'edit'
@@ -45,6 +54,53 @@ type Props = {
   mobilePriceBeforeQuantity?: boolean
   onSubmit: (input: PriceRecordInput) => void | Promise<void>
   onCancel?: () => void
+  /** 編集中の記録を消す。確認は呼び出し側で出す */
+  onDelete?: () => void
+}
+
+/**
+ * 見出しと入力欄。不備は見出しの横に出す。
+ * 入力欄の下に出すと、店や品目の候補と重なって選べなくなるため。
+ */
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string
+  error?: string
+  children: ReactNode
+}) {
+  return (
+    <label
+      data-invalid={error ? true : undefined}
+      className={`block min-w-0 space-y-1 ${
+        error ? '[&_.rm-field]:border-[var(--rm-danger)]' : ''
+      }`}
+    >
+      <span className="flex items-baseline justify-between gap-1 text-sm text-[var(--rm-text-secondary)]">
+        {label}
+        {error && (
+          <span
+            role="alert"
+            className="whitespace-nowrap text-xs font-bold text-[var(--rm-danger)]"
+          >
+            {error}
+          </span>
+        )}
+      </span>
+      {children}
+    </label>
+  )
+}
+
+function focusFirstInvalid(formElement: HTMLFormElement) {
+  const inputs = [
+    ...formElement.querySelectorAll<HTMLElement>('[data-invalid] input'),
+  ]
+  // 値段の欄は画面幅ごとに2つあるので、見えているほうを選ぶ
+  const visible = inputs.find((input) => input.getClientRects().length > 0)
+  visible?.focus()
 }
 
 export function RecordForm({
@@ -54,6 +110,7 @@ export function RecordForm({
   fixedStoreName,
   folderPicker,
   preferredUnits = [],
+  autoUnit = false,
   busy,
   submitLabel,
   mode = 'create',
@@ -61,6 +118,7 @@ export function RecordForm({
   mobilePriceBeforeQuantity = false,
   onSubmit,
   onCancel,
+  onDelete,
 }: Props) {
   const isEdit = mode === 'edit'
   const [folderSelection, setFolderSelection] = useState({
@@ -74,7 +132,21 @@ export function RecordForm({
   const [form, setForm] = useState<RecordFormState>(
     () => initial ?? emptyRecordForm(),
   )
+  const [unitChosen, setUnitChosen] = useState(false)
+  const unit =
+    autoUnit && !unitChosen ? (preferredUnits[0] ?? form.unit) : form.unit
   const [formError, setFormError] = useState<string | null>(null)
+  const [errors, setErrors] = useState<RecordFormErrors>({})
+
+  /** 直した欄の不備は、その場で消す */
+  const change = (patch: Partial<RecordFormState>) => {
+    setForm((s) => ({ ...s, ...patch }))
+    setErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(([key]) => !(key in patch)),
+      ),
+    )
+  }
 
   const resolvedFolderId =
     folderPicker != null
@@ -85,8 +157,7 @@ export function RecordForm({
   const resolvedFolderLabel =
     folderOptions?.find((f) => f.id === resolvedFolderId)?.label ?? folderName
   const storeFixed = fixedStoreName != null && fixedStoreName.length > 0
-  const resolvedSubmitLabel =
-    submitLabel ?? (isEdit ? '保存する' : '追加する')
+  const resolvedSubmitLabel = submitLabel ?? (isEdit ? '保存する' : '追加する')
   const previewPrice = Number(form.price)
   const previewAmount = Number(form.amount)
   const showPreview =
@@ -95,13 +166,19 @@ export function RecordForm({
     Number.isFinite(previewAmount) &&
     previewAmount > 0
 
-  const fieldClass =
-    'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-stone-500'
+  const previewPerHundred = showPreview
+    ? perHundredPrice(previewPrice, previewAmount, unit)
+    : null
+
+  const fieldClass = 'w-full rm-field px-3 py-2 text-sm'
 
   const amountUnitFields = (
     <UnitField
-      value={form.unit}
-      onChange={(unit) => setForm((s) => ({ ...s, unit }))}
+      value={unit}
+      onChange={(next) => {
+        setUnitChosen(true)
+        change({ unit: next })
+      }}
       preferredUnits={preferredUnits}
       disabled={busy}
       className={fieldClass}
@@ -109,8 +186,7 @@ export function RecordForm({
       {({ select, customInput }) => (
         <>
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
-            <label className="block space-y-1">
-              <span className="text-xs text-stone-500">数量</span>
+            <Field label="内容量" error={errors.amount}>
               <input
                 type="number"
                 inputMode="decimal"
@@ -118,15 +194,15 @@ export function RecordForm({
                 step="any"
                 className={fieldClass}
                 value={form.amount}
-                onChange={(e) =>
-                  setForm((s) => ({ ...s, amount: e.target.value }))
-                }
+                onChange={(e) => change({ amount: e.target.value })}
                 required
                 disabled={busy}
               />
-            </label>
+            </Field>
             <label className="block min-w-0 space-y-1">
-              <span className="text-xs text-stone-500">単位</span>
+              <span className="text-sm text-[var(--rm-text-secondary)]">
+                単位
+              </span>
               {select}
             </label>
           </div>
@@ -137,8 +213,7 @@ export function RecordForm({
   )
 
   const priceField = (
-    <label className="block space-y-1">
-      <span className="text-xs text-stone-500">値段（円）</span>
+    <Field label="値段（円）" error={errors.price}>
       <input
         type="number"
         inputMode="numeric"
@@ -146,27 +221,29 @@ export function RecordForm({
         step={1}
         className={fieldClass}
         value={form.price}
-        onChange={(e) => setForm((s) => ({ ...s, price: e.target.value }))}
+        onChange={(e) => change({ price: e.target.value })}
         required
         disabled={busy}
       />
-    </label>
+    </Field>
   )
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (folderPicker != null && !resolvedFolderId) {
-      setFormError('品目（フォルダ）を選択または作成してください。')
-      return
-    }
+    const formElement = e.currentTarget
     const formForSubmit = storeFixed
-      ? { ...form, store_name: fixedStoreName }
-      : form
-    const parsed = parseRecordForm(resolvedFolderId, formForSubmit)
-    if (typeof parsed === 'string') {
-      setFormError(parsed)
+      ? { ...form, unit, store_name: fixedStoreName }
+      : { ...form, unit }
+    const nextErrors = validateRecordForm(formForSubmit)
+    if (folderPicker != null && !resolvedFolderId) {
+      nextErrors.folder = '品目を選んでください'
+    }
+    flushSync(() => setErrors(nextErrors))
+    if (Object.values(nextErrors).some(Boolean)) {
+      focusFirstInvalid(formElement)
       return
     }
+    const parsed = parseRecordForm(resolvedFolderId, formForSubmit)
     setFormError(null)
     try {
       await onSubmit(parsed)
@@ -179,7 +256,7 @@ export function RecordForm({
     <div className="space-y-3" data-edit-surface>
       {isEdit && folderOptions && folderOptions.length > 0 ? (
         <label className="block space-y-1">
-          <span className="text-xs text-stone-500">品目（フォルダ）</span>
+          <span className="text-sm text-[var(--rm-text-secondary)]">品目</span>
           <select
             className={fieldClass}
             value={selectedFolderId}
@@ -202,57 +279,56 @@ export function RecordForm({
         !storeFixed &&
         !folderPicker &&
         resolvedFolderLabel && (
-          <p className="text-sm text-stone-600">
-            フォルダ:{' '}
-            <span className="font-medium text-stone-900">
+          <p className="text-sm text-[var(--rm-text-secondary)]">
+            品目{' '}
+            <span className="font-bold text-[var(--rm-text-primary)]">
               {resolvedFolderLabel}
             </span>
           </p>
         )
       )}
 
-      {!isEdit && <h3 className="text-sm font-medium text-stone-800">新規レコード</h3>}
-
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
+      {/* ブラウザの吹き出しは候補に重なるので使わず、見出しの横に自分で出す */}
+      <form
+        noValidate
+        onSubmit={(e) => void handleSubmit(e)}
+        className="space-y-3"
+      >
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block min-w-0 space-y-1">
-            <span className="text-xs text-stone-500">購入日</span>
+          <Field label="日付" error={errors.recorded_at}>
             <DateInput
               wrapClassName="px-3"
               value={form.recorded_at}
-              onChange={(e) =>
-                setForm((s) => ({ ...s, recorded_at: e.target.value }))
-              }
+              onChange={(e) => change({ recorded_at: e.target.value })}
               required
               disabled={busy}
             />
-          </label>
+          </Field>
           {folderPicker ? (
-            <label className="block min-w-0 space-y-1">
-              <span className="text-xs text-stone-500">品目（フォルダ）</span>
+            <Field label="品目" error={errors.folder}>
               <FolderField
                 folders={folderPicker.folders}
                 folderId={folderPicker.folderId}
-                onFolderChange={folderPicker.onFolderChange}
+                onFolderChange={(id) => {
+                  folderPicker.onFolderChange(id)
+                  setErrors((current) => ({ ...current, folder: undefined }))
+                }}
                 onCreateFolder={folderPicker.onCreateFolder}
                 disabled={busy || folderPicker.foldersBusy}
                 required
                 className={fieldClass}
               />
-            </label>
+            </Field>
           ) : !storeFixed ? (
-            <label className="block min-w-0 space-y-1">
-              <span className="text-xs text-stone-500">店舗</span>
+            <Field label="店" error={errors.store_name}>
               <StoreField
                 value={form.store_name}
-                onChange={(store_name) =>
-                  setForm((s) => ({ ...s, store_name }))
-                }
+                onChange={(store_name) => change({ store_name })}
                 disabled={busy}
                 required
                 className={fieldClass}
               />
-            </label>
+            </Field>
           ) : (
             <div className="hidden sm:block" aria-hidden />
           )}
@@ -271,62 +347,51 @@ export function RecordForm({
         </div>
 
         <label className="block space-y-1">
-          <span className="text-xs text-stone-500">メモ（任意）</span>
+          <span className="text-sm text-[var(--rm-text-secondary)]">
+            補足（任意）
+          </span>
           <input
             type="text"
             className={fieldClass}
             value={form.note}
-            onChange={(e) => setForm((s) => ({ ...s, note: e.target.value }))}
+            onChange={(e) => change({ note: e.target.value })}
             disabled={busy}
           />
         </label>
 
         {showPreview && (
-          <p className="text-sm text-stone-700">
+          <p className="rm-amount rounded-md bg-[var(--rm-surface-muted)] px-3 py-2 text-sm text-[var(--rm-text-secondary)]">
             単価{' '}
-            <span className="font-medium">
-              {formatYen(unitPrice(previewPrice, previewAmount) ?? 0, 2)}/
-              {unitLabel(form.unit)}
+            <span className="font-bold text-[var(--rm-text-primary)]">
+              {previewPerHundred != null
+                ? `${formatYen(previewPerHundred, 1)} / 100${unitLabel(unit)}`
+                : `${formatYen(unitPrice(previewPrice, previewAmount) ?? 0, 2)} / ${unitLabel(unit)}`}
             </span>
-            {perHundredPrice(previewPrice, previewAmount, form.unit) != null && (
-              <>
-                {' '}
-                · 100{unitLabel(form.unit)}あたり{' '}
-                <span className="font-medium">
-                  {formatYen(
-                    perHundredPrice(previewPrice, previewAmount, form.unit)!,
-                    1,
-                  )}
-                </span>
-              </>
-            )}
           </p>
         )}
 
-        {formError && (
-          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {formError}
-          </p>
-        )}
+        {formError && <ErrorMessage>{formError}</ErrorMessage>}
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="submit"
-            disabled={busy}
-            className="rounded-md bg-stone-900 px-4 py-2 text-sm text-white hover:bg-stone-800 disabled:opacity-50"
-          >
-            {busy ? '保存中...' : resolvedSubmitLabel}
-          </button>
-          {onCancel && (
-            <button
-              type="button"
-              onClick={onCancel}
+        <div className="flex flex-wrap justify-end gap-3 pt-1">
+          {onDelete && (
+            <Button
+              variant="danger"
+              onClick={onDelete}
               disabled={busy}
-              className="rounded-md px-4 py-2 text-sm text-stone-600 hover:bg-stone-100"
+              className="mr-auto"
             >
-              キャンセル
-            </button>
+              <Trash2 aria-hidden="true" className="h-4 w-4" />
+              削除
+            </Button>
           )}
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel} disabled={busy}>
+              キャンセル
+            </Button>
+          )}
+          <Button type="submit" disabled={busy}>
+            {busy ? '保存中...' : resolvedSubmitLabel}
+          </Button>
         </div>
       </form>
     </div>

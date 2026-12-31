@@ -265,7 +265,7 @@ export function removeFromStoresCache(id: string, epoch?: number) {
 export async function ensureStore(name: string): Promise<string> {
   const epoch = cacheEpoch
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('店舗名を入力してください')
+  if (!trimmed) throw new Error('店名を入力してください')
 
   const match = (stores: PriceStore[]) =>
     stores.find((s) => equalsSearchQuery(s.name, trimmed))

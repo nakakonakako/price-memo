@@ -58,11 +58,11 @@ export function UnitField({
 
   const fieldClass =
     className ||
-    'w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-stone-500'
+    'w-full rm-field px-2.5 py-1.5 text-sm'
 
   const customClass =
     customInputClassName ||
-    'w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-stone-500'
+    'w-full rm-field px-2.5 py-1.5 text-sm'
 
   const selectValue = customActiveForValue
     ? CUSTOM_UNIT_VALUE
@@ -95,6 +95,7 @@ export function UnitField({
 
   const select = (
     <select
+      aria-label="単位"
       className={fieldClass}
       value={selectValue}
       disabled={disabled}
@@ -113,6 +114,7 @@ export function UnitField({
     customActiveForValue ? (
       <input
         type="text"
+        aria-label="単位名"
         className={customClass}
         value={customDraft}
         disabled={disabled}

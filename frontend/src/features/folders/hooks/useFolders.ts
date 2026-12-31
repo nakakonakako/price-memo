@@ -72,7 +72,7 @@ export function useFolders() {
       ) {
         return
       }
-      setError(toUserMessage(err, 'フォルダの読み込みに失敗しました。'))
+      setError(toUserMessage(err, '品目の読み込みに失敗しました。'))
     } finally {
       if (opts?.silent) {
         if (
@@ -117,7 +117,7 @@ export function useFolders() {
           generation === refreshGenerationRef.current &&
           getCurrentAuthUserId() === userIdAtStart
         ) {
-          setError(toUserMessage(err, 'フォルダの読み込みに失敗しました。'))
+          setError(toUserMessage(err, '品目の読み込みに失敗しました。'))
         }
       })
       .finally(() => {
@@ -173,7 +173,7 @@ export function useFolders() {
       setFolders((prev) => appendFolderUnique(prev, created))
       return created
     } catch (err) {
-      setError(toUserMessage(err, 'フォルダの追加に失敗しました。'))
+      setError(toUserMessage(err, '品目の追加に失敗しました。'))
       throw err
     } finally {
       createInFlightRef.current = false
@@ -197,7 +197,7 @@ export function useFolders() {
       if (isMissingTargetError(err)) {
         await refresh({ silent: true })
       }
-      setError(toUserMessage(err, 'フォルダ名の変更に失敗しました。'))
+      setError(toUserMessage(err, '品目名の変更に失敗しました。'))
       throw err
     } finally {
       setIsMutating(false)
@@ -216,7 +216,7 @@ export function useFolders() {
       if (isMissingTargetError(err)) {
         await refresh({ silent: true })
       }
-      setError(toUserMessage(err, 'フォルダの削除に失敗しました。'))
+      setError(toUserMessage(err, '品目の削除に失敗しました。'))
       throw err
     } finally {
       setIsMutating(false)

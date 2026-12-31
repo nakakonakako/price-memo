@@ -32,7 +32,7 @@ export async function createFolder(
   if (!user) throw new Error('ログインが必要です')
 
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('フォルダ名を入力してください')
+  if (!trimmed) throw new Error('品目名を入力してください')
   const normalizedReading = reading?.trim() || null
 
   const { data: maxRow } = await supabase
@@ -67,7 +67,7 @@ export async function renameFolder(
   reading: string | null,
 ): Promise<PriceFolder> {
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('フォルダ名を入力してください')
+  if (!trimmed) throw new Error('品目名を入力してください')
 
   const { data, error } = await supabase
     .from('price_folders')

@@ -7,7 +7,7 @@
 |------|------|
 | リポジトリ名 | `price-memo` |
 | プロダクト名（UI・仮） | 単価メモ / Price Memo |
-| ドキュメント最終更新 | 2026-11-10 |
+| ドキュメント最終更新 | 2026-12-31 |
 | 文書の扱い | **生きた概要**。機能の追加・削除・方針変更のたびに本ファイルを更新する |
 
 ---
@@ -21,7 +21,7 @@
 3. **§6 技術スタック / §7 環境** … 依存や起動手順の変化
 4. **§10 変更履歴** … 日付と一行要約を追記
 
-機能画面に操作ヒント（「タップすると…」等）を足す場合は **使い方タブ**（[spec-guide.md](./spec-guide.md)）を更新し、機能コンポーネント側には書かない。
+使い方ページは置かない。画面だけで操作が分かるようにし、説明が要る箇所は空状態・ラベル・短い一文でその画面に書く（§4.0）。
 
 詳細な設計判断は別 md（`docs/spec-*.md` など）に切り出し、ここからはリンクする。
 
@@ -70,7 +70,7 @@
 
 B の認証済み画面状態は `session.user.id` 単位で保持し、ユーザーが切り替わるとタブ・keep-alive 画面・入力状態を破棄する。同じユーザーのトークン更新では画面状態を維持する。ユーザー固有の店舗キャッシュも認証ユーザー切替時に破棄し、旧世代の非同期結果はキャッシュや画面へ反映しない。
 
-データ管理画面から、ログイン中の本人がB側の4テーブル（`price_folders`、`price_records`、`price_memo_items`、`price_stores`）を一括削除できる。AuthアカウントとA側レシートデータは削除せず、成功後にBの画面状態・店舗キャッシュを初期化する。ログイン前（認証画面）とログイン後（データ管理）の両方から、同じ「データの取り扱い」説明ダイアログを開ける。詳細は [spec-data-management.md](./spec-data-management.md)。
+サイドバー（スマホはアカウントメニュー）の「データの削除」から、ログイン中の本人がB側の4テーブル（`price_folders`、`price_records`、`price_memo_items`、`price_stores`）を一括削除できる。AuthアカウントとA側レシートデータは削除せず、成功後にBの画面状態・店舗キャッシュを初期化する。ログイン前（認証画面）とログイン後（データ管理）の両方から、同じ「データの取り扱い」説明ダイアログを開ける。詳細は [spec-data-management.md](./spec-data-management.md)。
 
 分離したいのは次だけ:
 
@@ -118,14 +118,29 @@ Supabase（A の Dev または Prod）
 - **未着手** … 仕様はあるが実装なし
 - **現行** … 動いている（今後）
 
-### 4.1 UI（予定タブ）
+### 4.0 画面の共通方針
+
+見た目の基準は AI家計簿（`receipt-manager`）の `DESIGN.md` に合わせる。色と角丸は `frontend/src/index.css` の `--rm-*`、部品は `frontend/src/components/ui/` を使う。コードは共有せず、A への依存は持たない。
+
+- アイコンは Lucide だけを使い、絵文字や `＋` `▸` などの文字で代用しない
+- 紺は操作と選択中、緑・赤・黄土は状態だけに使う。画面ごとに色を変えない
+- 選ぶための一覧（買い物メモ、フォルダ、店）は角丸の行にし、選択中の色の面が選んだ行まで滑る（`SelectableList`）。記録などの読む一覧は罫線で区切る
+- 2〜3個から選ぶ切り替えは、プルダウンにせず `SegmentedControl` を使う
+- PC（1024px 以上）は左のサイドバーと、一覧・詳細の2列。画面の高さに収め、列の中だけをスクロールする。スクロールする枠はバーの場所を常に空け（`rm-scrollbar-stable`）、内容が伸びても横にずれないようにする
+- スマホは上の細いヘッダー（アカウントメニュー）と下部のタブバー。画面の名前はタブで分かるので、見出しだけの段は作らない。余白は 8px を基本にする
+- ドラッグやスワイプでできる操作には、必ず見えるボタンも用意する
+- スマホでは、端末やブラウザの「戻る」で手前のダイアログ、詳細の順に閉じる（`useBackToClose` / `lib/backLayers.ts`）。タブの切り替えは履歴に残さない
+- 数字の欄を選んだまま画面をスクロールしても値が変わらないようにする（`installNumberInputWheelGuard`）
+- 完了の通知は右下のトースト（`sonner`）、取り消せない操作の前は `ConfirmDialog`
+
+### 4.1 UI
 
 | 画面 | ラベル（仮） | ステータス | 概要 |
 |------|--------------|------------|------|
-| `memo` | 買い物メモ | **現行** | 店頭用ピン留めリスト。掲載フォルダの記録のみロード。新規追加は先頭。品目表示・候補は `name` そのまま。候補検索は `reading` 併用（追加ボタンは `name` 一致のみ）。開いたカードからフォルダ詳細へ移動できる。詳細は [spec-shopping-memo.md](./spec-shopping-memo.md) |
-| `folders` | フォルダ | **現行** | 品目名／店名カタログ、直近プレビュー＋詳細一覧、横断検索。詳細は [spec-folders-catalog.md](./spec-folders-catalog.md) |
-| `trends` | 値段推移 | **現行（スマホのみ）** | 独立タブ。`lg` 以上では非表示（フォルダタブの分割パネルに統合） |
-| `howto` | 使い方 | **現行** | 機能説明・操作ヒント。詳細は [spec-guide.md](./spec-guide.md) |
+| `memo` | 買い物メモ | **現行** | 店頭用ピン留めリスト。掲載フォルダの記録のみロード。新規追加は先頭。品目表示・候補は `name` そのまま。候補検索は `reading` 併用（追加ボタンは `name` 一致のみ）。PC は一覧と比較の2列。開いた品目からフォルダ詳細へ移動できる。詳細は [spec-shopping-memo.md](./spec-shopping-memo.md) |
+| `folders` | フォルダ | **現行** | 品目／店の一覧と詳細。PC は2列で、詳細にグラフと記録を出す。詳細は [spec-folders-catalog.md](./spec-folders-catalog.md) |
+| `trends` | 値段推移 | **現行（スマホのみ）** | 独立タブ。`lg` 以上では非表示（フォルダの詳細に統合） |
+| `howto` | 使い方 | **廃止** | 画面内の説明に置き換え |
 | `records` | （旧）記録 | **廃止** | フォルダの「＋」モーダルに統合 |
 | `link` | （旧）レシート紐付け | **廃止** | 独立タブと記録追加モーダルの下書き検索を撤去 |
 | `inquiry` | 店頭照会（OCR） | **延期** | 値札 OCR。本流にしない → [spec-shopping-memo.md](./spec-shopping-memo.md) |
@@ -135,10 +150,9 @@ Supabase（A の Dev または Prod）
 | 領域 | パス（予定） | ステータス | できること |
 |------|--------------|------------|------------|
 | 買い物メモ | `frontend/src/features/memo/` | **現行** | `price_memo_items`。`listRecordsForFolders`。タブ keep-alive + catalogSync |
-| フォルダ・店舗 | `frontend/src/features/folders/` + `stores/` | **現行** | カタログ・プレビュー・詳細。`storesCache` / `catalogSync` |
+| フォルダ・店舗 | `frontend/src/features/folders/` + `stores/` | **現行** | 一覧と詳細、追加・名前変更・削除。`storesCache` / `catalogSync` |
 | 厳密レコード | `frontend/src/features/records/` | **現行** | `RecordForm`。`ensureStore`（キャッシュ経由） |
 | 値段推移 | `frontend/src/features/trends/` | **現行** | `FolderTrendPanel`（lazy + Recharts）。PC はフォルダ内、スマホは独立タブ |
-| 使い方 | `frontend/src/features/guide/` | **現行** | `HowToPage`。操作説明は機能画面ではなくここに集約 |
 | A 参照 | — | **提供停止** | レシート検索・下書き UI は撤去。既存参照 ID は編集時に保持 |
 | 店頭 OCR | — | **延期** | 値札 OCR（非本流）。`inquiry` プレースホルダ削除済み |
 
@@ -189,6 +203,7 @@ B 固有テーブル。RLS・`user_id` 分離。migration正本はshared-supabas
 | Axios | ^1 |
 | @supabase/supabase-js | ^2 |
 | Recharts | ^3.8（値段推移） |
+| lucide-react / sonner / @fontsource/biz-udpgothic | アイコン / トースト / 書体（AI家計簿と同じ） |
 
 ### バックエンド
 
@@ -291,7 +306,7 @@ price-memo/
 ├── frontend/          # React SPA（Dockerfile あり）
 │   └── src/
 │       ├── components/
-│       ├── features/      # memo, folders, records, trends, guide, …
+│       ├── features/      # memo, folders, records, trends, …
 │       ├── lib/             # kanaSearch, listOrder, …
 │       └── contexts/
 ├── backend/               # FastAPI scaffold（Dockerfile あり）
@@ -317,7 +332,6 @@ price-memo/
 | [spec-folders-catalog.md](./spec-folders-catalog.md) | フォルダタブ（品目名・店名・記録 UI） |
 | [spec-trends.md](./spec-trends.md) | 値段推移（グラフ・店舗一覧） |
 | [spec-realtime-sync.md](./spec-realtime-sync.md) | 他端末変更のPrivate Broadcast通知と再取得 |
-| [spec-guide.md](./spec-guide.md) | 使い方タブ |
 | `../receipt-manager/docs/project-overview.md` | A の生きた概要（隣リポジトリ） |
 
 ---
@@ -326,6 +340,8 @@ price-memo/
 
 | 日付 | 内容 |
 |------|------|
+| 2026-12-31 | 記録の取り違えと抜けを防ぐ修正（ホイールによる値の変化、日付、店名、1000件を超える記録）。使っていない `axios` を削除 |
+| 2026-12-31 | AI家計簿と色・書体・部品・配置をそろえ、PC をサイドバーと2列表示に変更。使い方タブとデータ管理画面を廃止し、画面内の説明とダイアログに置き換え |
 | 2026-11-29 | ホーム画面用アイコン・favicon・Web App Manifestを追加 |
 | 2026-11-29 | ホーム画面のアプリがデプロイ後も古い版のまま残る問題に対し、HTMLの再検証キャッシュ、`/version.json` による新しい版の検知と再読み込み（入力中・ダイアログ表示中は更新の帯で案内）、遅延読み込みファイルの取得失敗時の1回だけの再読み込みを追加 |
 | 2026-11-25 | Codex・Cursor連携、Cursor用検証devserver（5273）、Playwright MCP起動スクリプトを削除し、Claude Codeのみの開発体制に整理。worktree削除ガードからCursor session連携を削除 |

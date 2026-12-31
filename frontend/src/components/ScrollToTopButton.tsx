@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
+import { ArrowUp } from 'lucide-react'
 import { useTrashDragOptional } from '@/components/trash/TrashDragContext'
 
 type Props = {
   /** Show after scrolling past this many pixels. */
   threshold?: number
+  /** 右下に別の丸いボタンがある画面では、その左に並べる */
+  beside?: boolean
 }
 
-export function ScrollToTopButton({ threshold = 320 }: Props) {
+export function ScrollToTopButton({ threshold = 400, beside = false }: Props) {
   const [visible, setVisible] = useState(false)
   const trash = useTrashDragOptional()
   const dragging = trash?.dragging ?? false
@@ -20,18 +23,25 @@ export function ScrollToTopButton({ threshold = 320 }: Props) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [threshold])
 
-  // Hide while dragging so it never covers the trash drop target.
   if (!visible || dragging) return null
 
   return (
     <button
       type="button"
-      aria-label="ページ上部へ"
-      title="ページ上部へ"
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      className="fixed bottom-6 right-4 z-30 flex h-16 w-16 items-center justify-center rounded-md border border-stone-300 bg-white/95 text-3xl leading-none text-stone-700 shadow-md backdrop-blur hover:bg-stone-50 sm:bottom-8 sm:right-6 sm:h-20 sm:w-20 sm:text-4xl"
+      aria-label="一番上に戻る"
+      onClick={() => {
+        const reducesMotion = window.matchMedia(
+          '(prefers-reduced-motion: reduce)',
+        ).matches
+        window.scrollTo({ top: 0, behavior: reducesMotion ? 'auto' : 'smooth' })
+      }}
+      className={`rm-pop fixed z-30 ${
+        beside
+          ? 'right-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+          : 'right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))]'
+      } flex h-12 w-12 items-center justify-center rounded-full border border-[var(--rm-border)] bg-[var(--rm-surface)] text-[var(--rm-primary)] shadow-[var(--rm-shadow-popover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rm-focus)] lg:bottom-6 lg:right-6`}
     >
-      ↑
+      <ArrowUp aria-hidden="true" className="h-5 w-5" />
     </button>
   )
 }

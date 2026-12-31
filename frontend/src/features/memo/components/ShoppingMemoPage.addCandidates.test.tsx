@@ -244,7 +244,7 @@ describe('ShoppingMemoPage add candidates', () => {
     expect(within(panel).queryByRole('button', { name: '+ 読み仮名' })).toBeNull()
     expect(within(panel).queryByPlaceholderText('読み仮名（任意）')).toBeNull()
     expect(
-      screen.queryByText('一致するフォルダがありません。'),
+      screen.queryByText('一致する品目がありません。'),
     ).toBeNull()
   })
 
@@ -257,7 +257,7 @@ describe('ShoppingMemoPage add candidates', () => {
       target: { value: 'zzz' },
     })
 
-    const message = screen.getByText('一致するフォルダがありません。')
+    const message = screen.getByText('一致する品目がありません。')
     expect(message.className).toContain('text-center')
     expect(screen.getByRole('button', { name: '+ 読み仮名' })).toBeTruthy()
     expect(
@@ -293,7 +293,7 @@ describe('ShoppingMemoPage add candidates', () => {
     fireEvent.change(screen.getByPlaceholderText(/品目名/), {
       target: { value: '新規品目' },
     })
-    expect(screen.getByText('一致するフォルダがありません。')).toBeTruthy()
+    expect(screen.getByText('一致する品目がありません。')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
 
@@ -304,7 +304,7 @@ describe('ShoppingMemoPage add candidates', () => {
     const panel = addPanel()
     expect(within(panel).queryByRole('button', { name: /メモに追加/ })).toBeNull()
     expect(
-      within(panel).getByText('一致するフォルダがありません。'),
+      within(panel).getByText('一致する品目がありません。'),
     ).toBeTruthy()
 
     await act(async () => {
@@ -383,7 +383,7 @@ describe('ShoppingMemoPage add candidates', () => {
     })
     expect((candidateButton as HTMLButtonElement).disabled).toBe(true)
     expect(
-      within(panel).queryByText('追加できるフォルダはありません'),
+      within(panel).queryByText('フォルダの品目は、すべてメモに入っています'),
     ).toBeNull()
 
     await act(async () => {
@@ -425,7 +425,7 @@ describe('ShoppingMemoPage add candidates', () => {
     fireEvent.change(screen.getByPlaceholderText(/品目名/), {
       target: { value: 'zzz' },
     })
-    expect(screen.getByText('追加できるフォルダはありません')).toBeTruthy()
+    expect(screen.getByText('フォルダの品目は、すべてメモに入っています')).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: /メモに追加/ }),
     ).toBeNull()
@@ -448,7 +448,7 @@ describe('ShoppingMemoPage add candidates', () => {
       expect(screen.queryByPlaceholderText(/品目名/)).toBeNull()
     })
     expect(screen.queryByText('メモへの追加に失敗しました。')).toBeNull()
-    expect(screen.getByText(/メモへの追加は完了しています/)).toBeTruthy()
+    expect(screen.getByText(/メモに追加しましたが、記録の読み込みに失敗しました/)).toBeTruthy()
   })
 
   it('finds candidates by explicit reading with the same semantics as folder list', async () => {
@@ -679,6 +679,8 @@ describe('ShoppingMemoPage add candidates', () => {
     })
     expect(screen.queryByRole('button', { name: '+ 読み仮名' })).toBeNull()
     expect(screen.queryByPlaceholderText('読み仮名（任意）')).toBeNull()
+    expect(screen.getByText('「牛乳」はすでにメモにあります')).toBeTruthy()
+    expect(screen.queryByText('一致する品目がありません。')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
 
     await waitFor(() => expect(screen.queryByPlaceholderText(/品目名/)).toBeNull())

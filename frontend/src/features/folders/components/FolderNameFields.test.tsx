@@ -32,23 +32,23 @@ describe('FolderNameFields', () => {
 
   it('shows only the folder name until the reading field is requested', () => {
     const { container } = render(<Harness />)
-    expect(screen.getByRole('textbox', { name: 'フォルダ名' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: '品目名' })).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: '読み仮名（任意）' })).toBeNull()
-    expect(container.querySelector('input[aria-label="フォルダ名"]')?.className).toContain(
+    expect(container.querySelector('input')?.className).toContain(
       'w-full',
     )
     expect(screen.getByRole('button', { name: '保存' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '取消' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '＋ 読み仮名を追加' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を追加' }))
     expect(screen.getByRole('textbox', { name: '読み仮名（任意）' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '＋ 読み仮名を追加' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '読み仮名を追加' })).toBeNull()
     expect(screen.getByRole('button', { name: '保存' })).toBeTruthy()
     const readingInput = screen.getByRole('textbox', {
       name: '読み仮名（任意）',
     }) as HTMLInputElement
     expect(readingInput.className).toContain('pr-9')
     expect(readingInput.className).toContain('min-w-0')
-    expect(screen.queryByRole('button', { name: '読み仮名をクリア' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '読み仮名を消す' })).toBeNull()
   })
 
   it('keeps the two-row layout height stable when toggling the reading field', () => {
@@ -57,7 +57,7 @@ describe('FolderNameFields', () => {
       container.querySelectorAll(':scope > div > div.min-h-\\[2\\.125rem\\]')
     expect(layoutRows()).toHaveLength(1)
     const collapsedHeight = layoutRows()[0]?.getBoundingClientRect().height ?? 0
-    fireEvent.click(screen.getByRole('button', { name: '＋ 読み仮名を追加' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を追加' }))
     expect(layoutRows()).toHaveLength(1)
     const expandedHeight = layoutRows()[0]?.getBoundingClientRect().height ?? 0
     expect(expandedHeight).toBe(collapsedHeight)
@@ -69,13 +69,13 @@ describe('FolderNameFields', () => {
       name: '読み仮名（任意）',
     }) as HTMLInputElement
     expect(readingInput.value).toBe('ぎゅうにゅう')
-    fireEvent.click(screen.getByRole('button', { name: '読み仮名をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を消す' }))
     expect(readingInput.value).toBe('')
-    expect(screen.queryByRole('button', { name: '読み仮名をクリア' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '読み仮名を消す' })).toBeNull()
     expect(screen.getByRole('textbox', { name: '読み仮名（任意）' })).toBeTruthy()
     fireEvent.change(readingInput, { target: { value: 'みるく' } })
     expect(readingInput.value).toBe('みるく')
-    expect(screen.getByRole('button', { name: '読み仮名をクリア' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '読み仮名を消す' })).toBeTruthy()
   })
 
   it('restores the reading from before edit when cancel is invoked without saving', () => {
@@ -108,7 +108,7 @@ describe('FolderNameFields', () => {
       name: '読み仮名（任意）',
     }) as HTMLInputElement
     fireEvent.change(readingInput, { target: { value: 'へんこう' } })
-    fireEvent.click(screen.getByRole('button', { name: '読み仮名をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: '読み仮名を消す' }))
     expect(readingInput.value).toBe('')
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(readingInput.value).toBe(readingAtEditStart)
