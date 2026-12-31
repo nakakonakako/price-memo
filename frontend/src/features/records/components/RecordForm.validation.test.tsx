@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { RecordForm } from './RecordForm'
+
+vi.mock('@/components/FolderField', () => ({ FolderField: () => null }))
+vi.mock('@/components/StoreField', () => ({
+  StoreField: ({
+    onChange,
+    value,
+  }: {
+    onChange: (v: string) => void
+    value: string
+  }) => (
+    <input
+      aria-label="店名"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  ),
+}))
+
+const alerts = () => screen.queryAllByRole('alert').map((el) => el.textContent)
+
+describe('RecordForm validation', () => {
+  afterEach(cleanup)
+
+  it('shows its own messages instead of the browser bubble, and clears them per field', () => {
+    const onSubmit = vi.fn()
+    const { container } = render(
+      <RecordForm folderId="folder-a" folderName="牛乳" onSubmit={onSubmit} />,
+    )
+    expect(container.querySelector('form')?.noValidate).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: '追加する' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(alerts()).toEqual(['店を選んでください', '未入力です', '未入力です'])
+
+    fireEvent.change(screen.getByLabelText('店名'), {
+      target: { value: '店A' },
+    })
+    expect(alerts()).toEqual(['未入力です', '未入力です'])
+  })
+
+  it('never records a blank price as 0 yen', () => {
+    const onSubmit = vi.fn()
+    render(
+      <RecordForm
+        folderId="folder-a"
+        initial={{
+          recorded_at: '2026-01-15',
+          store_name: '店A',
+          price: '',
+          amount: '0',
+          unit: 'g',
+          note: '',
+        }}
+        onSubmit={onSubmit}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '追加する' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(alerts()).toEqual(['0より大きく', '未入力です'])
+  })
+})

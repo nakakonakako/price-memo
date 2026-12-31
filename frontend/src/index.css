@@ -11,7 +11,7 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* PCは画面の高さに収め、一覧と詳細の中だけをスクロールする */
+/* PCはページ自体を動かさず、本文の枠（MainLayout の main）の中でスクロールする */
 @media (min-width: 1024px) {
   html {
     scrollbar-gutter: auto;
@@ -155,6 +155,7 @@ input[type='date'].date-input {
   }
 }
 
+/* 中だけをスクロールする枠。バーの場所を常に空け、出たときに中身を動かさない */
 .rm-scrollbar-stable {
   scrollbar-gutter: stable;
   scrollbar-width: thin;
