@@ -119,6 +119,11 @@ const sampleRecords: PriceRecord[] = [
   },
 ]
 
+/** 1列の表示では、値段と内容量を入れてから記録の入力を開く */
+function openRecordFields() {
+  fireEvent.click(screen.getByRole('button', { name: 'この値段を記録' }))
+}
+
 describe('FolderMemoCard BL-10 record flow', () => {
   afterEach(() => {
     cleanup()
@@ -260,6 +265,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     })
 
 
+    openRecordFields()
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -304,6 +310,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '200' },
     })
+    openRecordFields()
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -336,10 +343,8 @@ describe('FolderMemoCard BL-10 record flow', () => {
       target: { value: '200' },
     })
 
-    expect(
-      (screen.getByRole('button', { name: '記録する' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true)
+    expect(screen.queryByRole('button', { name: 'この値段を記録' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '記録する' })).toBeNull()
   })
 
   it('does not record when Enter is pressed in the trial price', () => {
@@ -378,6 +383,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
       target: { value: '200' },
     })
 
+    openRecordFields()
     expect(
       (screen.getByRole('button', { name: '記録する' }) as HTMLButtonElement)
         .disabled,
@@ -445,8 +451,8 @@ describe('FolderMemoCard BL-10 record flow', () => {
 
     expect(screen.getByText('平均')).toBeTruthy()
     expect(screen.queryByText('平均比')).toBeNull()
-    // 単価は値段が入るまで「—」
-    expect(screen.getByText('—')).toBeTruthy()
+    // 単価は値段が入るまで出さない
+    expect(screen.queryByText('単価')).toBeNull()
   })
 
   it('shares record store candidate across cards on the same confirmation date', async () => {
@@ -502,6 +508,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
+    openRecordFields()
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -519,6 +526,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
+    openRecordFields()
 
     await waitFor(() => {
       expect((screen.getByLabelText('record-store') as HTMLInputElement).value).toBe(
@@ -567,6 +575,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
       target: { value: '100' },
     })
 
+    openRecordFields()
     expect(screen.getByLabelText('record-store')).toBeTruthy()
     expect(recordStoreField).toHaveBeenCalled()
 
@@ -627,6 +636,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
+    openRecordFields()
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '新店' },
     })
@@ -738,6 +748,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '500' },
     })
+    openRecordFields()
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -774,6 +785,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
+    openRecordFields()
     fireEvent.change(screen.getByLabelText('record-store'), {
       target: { value: '記録店' },
     })
@@ -868,6 +880,12 @@ describe('FolderMemoCard list and detail side by side', () => {
     )
     const { rerender } = render(card('2026-12-31'))
     fireEvent.click(screen.getByText('牛乳'))
+    for (const label of ['値段', '内容量']) {
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: '100' },
+      })
+    }
+    openRecordFields()
     const date = () => screen.getByLabelText('日付') as HTMLInputElement
     expect(date().value).toBe('2026-12-31')
     rerender(card('2027-01-01'))
@@ -934,5 +952,45 @@ describe('FolderMemoCard mobile item actions', () => {
     expect(onOpenFolder).toHaveBeenCalledTimes(1)
     expect(onRemoveFromMemo).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('group', { name: '店で絞り込む' })).toBeTruthy()
+  })
+})
+
+describe('FolderMemoCard record fields in one column', () => {
+  afterEach(cleanup)
+
+  it('stay closed until asked for, and close again once saved', async () => {
+    useMediaQuery.mockImplementation(
+      (query: string) => query === '(max-width: 1023px)',
+    )
+    const { createRecord } = await import('@/features/records/api/recordsApi')
+    vi.mocked(createRecord).mockResolvedValue({ ...sampleRecords[0], id: 'r9' })
+    render(
+      <FolderMemoCard
+        folderId="f1"
+        folderName="牛乳"
+        records={sampleRecords}
+        onSaved={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByText('牛乳'))
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    type('値段', '200')
+    type('内容量', '100')
+    expect(screen.getByText('単価')).toBeTruthy()
+    expect(screen.queryByLabelText('record-store')).toBeNull()
+
+    openRecordFields()
+    type('record-store', '店A')
+    // 値段を打ち直す間も、入れた店は消えない
+    type('値段', '')
+    expect(
+      (screen.getByLabelText('record-store') as HTMLInputElement).value,
+    ).toBe('店A')
+    type('値段', '210')
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
+
+    expect(await screen.findByText('記録しました')).toBeTruthy()
+    expect(screen.queryByLabelText('record-store')).toBeNull()
   })
 })
