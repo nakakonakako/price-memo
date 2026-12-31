@@ -178,6 +178,33 @@ describe('StoreField clearable compare store', () => {
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('')
   })
 
+  it('opens the candidates right after clearing, ready to choose again', () => {
+    function Wrapper() {
+      const [value, setValue] = useState('店A')
+      return (
+        <StoreField
+          value={value}
+          onChange={setValue}
+          clearable
+          clearAriaLabel="比較店をクリア"
+          candidateNames={['店A', '店B']}
+          allowRegister={false}
+        />
+      )
+    }
+    render(<Wrapper />)
+
+    fireEvent.click(screen.getByRole('button', { name: '比較店をクリア' }))
+    expect(document.activeElement).toBe(screen.getByRole('textbox'))
+    expect(screen.getByRole('button', { name: '店A' })).toBeTruthy()
+
+    // 選んで閉じたあとも、入力欄を押せばもう一度開く
+    fireEvent.click(screen.getByRole('button', { name: '店B' }))
+    expect(screen.queryByRole('button', { name: '店A' })).toBeNull()
+    fireEvent.click(screen.getByRole('textbox'))
+    expect(screen.getByRole('button', { name: '店B' })).toBeTruthy()
+  })
+
   it('clears in-progress search text and selected value', () => {
     function Harness() {
       const [value, setValue] = useState('店A')

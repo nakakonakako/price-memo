@@ -4,7 +4,8 @@ import type { TrashDragPayload } from './types'
 export type TrashDragContextValue = {
   dragging: boolean
   dragOverTrash: boolean
-  insertBeforeId: string | null | undefined
+  /** 落とす位置を空けるための、その行の縦の移動量（px） */
+  shiftOf: (id: string) => number
   activeId: string | null
   activeKind: TrashDragPayload['kind'] | null
   trashRef: React.RefObject<HTMLDivElement | null>

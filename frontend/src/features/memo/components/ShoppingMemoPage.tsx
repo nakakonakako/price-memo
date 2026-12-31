@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react'
 import { ScrollToTopButton } from '@/components/ScrollToTopButton'
 import { TrashDragProvider, MemoTrashZone } from '@/components/trash/TrashDragProvider'
@@ -36,6 +37,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
 import { LoadError } from '@/components/ui/LoadError'
 import { LoadingMessage } from '@/components/ui/LoadingMessage'
+import { SelectableList } from '@/components/ui/SelectableList'
 import { useAuth } from '@/contexts/AuthContext'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
 import { useExternalCatalogRefresh } from '@/hooks/useExternalCatalogRefresh'
@@ -48,12 +50,11 @@ import {
 import { recordsByFolderId } from '../utils/stats'
 import { FolderMemoCard, type RecordStoreCandidate } from './FolderMemoCard'
 import {
-  MemoMobileReorderEndMarker,
   MemoMobileReorderLiveRegion,
   MemoMobileReorderProvider,
 } from './MemoMobileReorder'
 import { useMemoItemReorder } from '../hooks/useMemoItemReorder'
-import { useTrashDrag } from '@/components/trash/TrashDragContext'
+import { useTrashDrag, useTrashDragOptional } from '@/components/trash/TrashDragContext'
 
 const nameCollator = new Intl.Collator('ja', {
   numeric: true,
@@ -91,13 +92,23 @@ function hasDeletedFolder(
   )
 }
 
-function MemoListEndMarker({ lastId }: { lastId: string | null }) {
-  const { insertBeforeId, activeId, activeKind, dragOverTrash, dragging } =
-    useTrashDrag()
-  if (!dragging || dragOverTrash || activeKind !== 'memo-folder') return null
-  if (insertBeforeId !== null) return null
-  if (lastId != null && activeId === lastId) return null
-  return <div className="h-1 rounded-full bg-[var(--rm-primary)]" data-insert-marker aria-hidden />
+function MemoList({
+  selectedId,
+  children,
+}: {
+  selectedId: string | null
+  children: ReactNode
+}) {
+  const dragging = useTrashDragOptional()?.dragging ?? false
+  return (
+    <SelectableList
+      selectedId={selectedId}
+      hideHighlight={dragging}
+      className="space-y-2 lg:space-y-1"
+    >
+      {children}
+    </SelectableList>
+  )
 }
 
 export function ShoppingMemoPage({
@@ -774,7 +785,7 @@ export function ShoppingMemoPage({
   }
 
   const memoList = (
-    <ul className="divide-y divide-[var(--rm-border-subtle)]">
+    <MemoList selectedId={isMobile ? null : selectedId}>
       {memoItems.map((item, index) => (
         <FolderMemoCard
           key={item.id}
@@ -802,17 +813,7 @@ export function ShoppingMemoPage({
           }
         />
       ))}
-      {isMobile && (
-        <MemoMobileReorderEndMarker
-          lastId={memoItems[memoItems.length - 1]?.folder_id ?? null}
-        />
-      )}
-      {!isMobile && (
-        <MemoListEndMarker
-          lastId={memoItems[memoItems.length - 1]?.folder_id ?? null}
-        />
-      )}
-    </ul>
+    </MemoList>
   )
 
   const showDetail = !isMobile && memoItems.length > 0
@@ -831,12 +832,12 @@ export function ShoppingMemoPage({
     <div
       className={
         showDetail
-          ? 'grid h-[calc(100dvh-3rem)] grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_26rem] gap-5'
+          ? 'grid h-[calc(100dvh-3rem)] grid-cols-[minmax(0,1fr)_20rem] gap-5 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]'
           : ''
       }
     >
       <section
-        className={`rm-card flex min-h-0 flex-col gap-3 p-3 sm:p-4 ${showDetail ? '' : 'lg:min-h-[calc(100dvh-3rem)]'}`}
+        className={`rm-card flex min-h-0 flex-col gap-3 rounded-[var(--rm-radius-panel)] p-3 sm:p-4 ${showDetail ? '' : 'lg:min-h-[calc(100dvh-3rem)]'}`}
       >
         <MemoMobileReorderLiveRegion message={reorderAnnouncement} />
         <ScrollToTopButton />
@@ -969,7 +970,7 @@ export function ShoppingMemoPage({
             </MemoMobileReorderProvider>
           </>
         ) : (
-          <div className="-mx-4 min-h-0 flex-1 overflow-y-auto border-t border-[var(--rm-border-subtle)]">
+          <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-0.5 py-0.5">
             {memoList}
           </div>
         )}
@@ -979,7 +980,7 @@ export function ShoppingMemoPage({
           <section
             ref={setDetailContainer}
             aria-label="値段の比較"
-            className="rm-card rm-scrollbar-stable h-full overflow-y-auto p-5"
+            className="rm-card rm-scrollbar-stable h-full overflow-y-auto rounded-[var(--rm-radius-panel)] p-5"
           />
           <MemoTrashZone />
         </div>

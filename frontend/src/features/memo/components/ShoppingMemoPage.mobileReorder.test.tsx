@@ -163,7 +163,7 @@ function folderCardLi(folderName: string) {
 
 function cardGestureSurface(folderName: string) {
   const li = folderCardLi(folderName)
-  const surface = li.querySelector(':scope > .flex > .min-w-0.flex-1')
+  const surface = li.querySelector('[data-memo-gesture-surface]')
   if (!surface) throw new Error(`gesture surface not found: ${folderName}`)
   return surface as HTMLElement
 }
@@ -425,7 +425,7 @@ describe('ShoppingMemoPage mobile reorder', () => {
     expect(reorderMemoItems).not.toHaveBeenCalled()
   })
 
-  it('shows insertion marker before the first row while dragging upward', async () => {
+  it('moves the other rows out of the way while dragging upward', async () => {
     listMemoItems.mockResolvedValue([memoItem('folder-a', 0), memoItem('folder-b', 1)])
     reorderMemoItems.mockResolvedValue(undefined)
 
@@ -446,7 +446,13 @@ describe('ShoppingMemoPage mobile reorder', () => {
       })
 
       await waitFor(() => {
-        expect(document.querySelector('[data-insert-marker]')).toBeTruthy()
+        // 1行（80px）と間隔（8px）のぶん、A が下がり B の空き枠が上がる
+        const shiftOf = (name: string) =>
+          folderCardLi(name)
+            .querySelector('[data-reorder-shift]')
+            ?.getAttribute('data-reorder-shift')
+        expect(shiftOf('A')).toBe('88')
+        expect(shiftOf('B')).toBe('-88')
       })
     })
   })

@@ -41,10 +41,11 @@ export function CatalogListRow({
       }
       onClick={open}
       onKeyDown={openByKey}
-      className={`flex min-h-12 cursor-pointer items-center gap-2 px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rm-focus)] lg:min-h-11 ${
+      // 選択中の色は一覧の側（SelectableList）で滑らせる
+      className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rm-focus)] lg:min-h-11 ${
         selected
-          ? 'bg-[var(--rm-primary-subtle)] text-[var(--rm-primary)]'
-          : 'bg-[var(--rm-surface)] hover:bg-[var(--rm-surface-subtle)]'
+          ? 'text-[var(--rm-primary)]'
+          : 'max-lg:bg-[var(--rm-surface-subtle)] lg:hover:bg-[var(--rm-surface-muted)]'
       }`}
     >
       <span className="min-w-0 flex-1 truncate font-bold">{name}</span>
@@ -61,9 +62,14 @@ export function CatalogListRow({
   )
 
   return (
-    <li className="min-w-0">
+    <li className="min-w-0" data-selected={selected}>
       {onSwipeDelete ? (
-        <SwipeToDeleteRow onDelete={onSwipeDelete}>{row}</SwipeToDeleteRow>
+        <SwipeToDeleteRow
+          onDelete={onSwipeDelete}
+          className="overflow-hidden rounded-lg"
+        >
+          {row}
+        </SwipeToDeleteRow>
       ) : (
         row
       )}
