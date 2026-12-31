@@ -3,6 +3,7 @@ import { SwipeToDeleteRow } from '@/components/catalog/SwipeToDeleteRow'
 import { IconButton } from '@/components/ui/IconButton'
 import type { PriceRecord } from '@/features/records/types'
 import {
+  formatShortRecordedAt,
   formatYen,
   perHundredPrice,
   unitLabel,
@@ -15,10 +16,10 @@ type Props = {
   peerLabel: string
   onCopy: () => void
   onEdit: () => void
-  /** PCのごみ箱ボタン。確認は呼び出し側で出す */
-  onDelete?: () => void
-  /** スマホの左スワイプ。その場で削除する */
-  onSwipeDelete?: () => void
+  /** 確認は呼び出し側で出す */
+  onDelete: () => void
+  /** スマホでは、ごみ箱ボタンの代わりに左スワイプで削除する */
+  swipeToDelete: boolean
   /** グラフで選ばれている記録。枠を付けて示す */
   focused?: boolean
   /** マウスを重ねたとき。グラフの点と合わせるために使う */
@@ -45,7 +46,7 @@ export function CatalogRecordRow({
   onCopy,
   onEdit,
   onDelete,
-  onSwipeDelete,
+  swipeToDelete,
   focused = false,
   onHover,
 }: Props) {
@@ -74,13 +75,19 @@ export function CatalogRecordRow({
             </>
           )}
         </p>
-        <p className="rm-amount text-sm text-[var(--rm-text-muted)] @xl:col-start-1 @xl:row-start-1">
-          {record.recorded_at}
-        </p>
-        <p className="rm-amount text-right text-sm text-[var(--rm-text-secondary)] @xl:col-start-3 @xl:row-start-1">
-          {formatYen(record.price, 0)} / {record.amount}
-          {unitLabel(record.unit)}
-        </p>
+        {/* 収まらないときは、重ねずに値段を次の行へ送る */}
+        <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-x-3 @xl:contents">
+          <p className="rm-amount text-sm text-[var(--rm-text-muted)] @xl:col-start-1 @xl:row-start-1">
+            <span className="@xs:hidden">
+              {formatShortRecordedAt(record.recorded_at)}
+            </span>
+            <span className="hidden @xs:inline">{record.recorded_at}</span>
+          </p>
+          <p className="rm-amount ml-auto text-right text-sm text-[var(--rm-text-secondary)] @xl:col-start-3 @xl:row-start-1">
+            {formatYen(record.price, 0)} / {record.amount}
+            {unitLabel(record.unit)}
+          </p>
+        </div>
         {record.note?.trim() && (
           <p className="col-span-2 text-sm text-[var(--rm-text-secondary)] [overflow-wrap:anywhere] @xl:col-span-3 @xl:col-start-2">
             {record.note}
@@ -90,7 +97,7 @@ export function CatalogRecordRow({
       <div className="flex shrink-0 items-center">
         <IconButton Icon={Copy} label="複製" onClick={onCopy} />
         <IconButton Icon={Pencil} label="編集" onClick={onEdit} />
-        {onDelete && (
+        {!swipeToDelete && (
           <IconButton
             Icon={Trash2}
             label="記録を削除"
@@ -109,8 +116,8 @@ export function CatalogRecordRow({
       data-focused={focused}
       onMouseEnter={onHover}
     >
-      {onSwipeDelete ? (
-        <SwipeToDeleteRow onDelete={onSwipeDelete}>{row}</SwipeToDeleteRow>
+      {swipeToDelete ? (
+        <SwipeToDeleteRow onDelete={onDelete}>{row}</SwipeToDeleteRow>
       ) : (
         row
       )}

@@ -381,7 +381,7 @@ describe('FoldersPage folder record delete', () => {
       useMediaQuery.mockReturnValue(false)
     })
 
-    it('removes the record via left swipe and stays on the folder', async () => {
+    it('asks after a left swipe, then removes the record and stays on the folder', async () => {
       deleteRecord.mockResolvedValue(undefined)
       render(<FoldersPage active />)
       await openFolder()
@@ -389,6 +389,9 @@ describe('FoldersPage folder record delete', () => {
       await act(async () => {
         performLeftSwipe(findSwipeSurface(findRecordListItem(recordB)))
       })
+
+      expect(deleteRecord).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '削除する' }))
 
       await waitFor(() => expect(deleteRecord).toHaveBeenCalledWith(recordB.id))
       await waitFor(() =>
@@ -423,6 +426,9 @@ describe('FoldersPage folder record delete', () => {
       await act(async () => {
         performLeftSwipe(findSwipeSurface(findRecordListItem(recordA)))
       })
+
+      expect(deleteRecord).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '削除する' }))
 
       expect(
         await screen.findByText(

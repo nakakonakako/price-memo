@@ -840,6 +840,44 @@ describe('FolderMemoCard list and detail side by side', () => {
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect((screen.getByLabelText('値段') as HTMLInputElement).value).toBe('250')
   })
+  it('drops the saved message once the next price is typed', async () => {
+    const { createRecord } = await import('@/features/records/api/recordsApi')
+    vi.mocked(createRecord).mockResolvedValue({ ...sampleRecords[0], id: 'r9' })
+    render(<Harness onSelect={vi.fn()} records={sampleRecords} />)
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    type('値段', '200')
+    type('内容量', '100')
+    type('record-store', '店A')
+    fireEvent.click(screen.getByRole('button', { name: '記録する' }))
+    expect(await screen.findByText('記録しました')).toBeTruthy()
+
+    type('値段', '300')
+    expect(screen.queryByText('記録しました')).toBeNull()
+  })
+
+  it('moves to the new day by itself, but keeps a date chosen by hand', () => {
+    const card = (today: string) => (
+      <FolderMemoCard
+        folderId="f1"
+        folderName="牛乳"
+        records={[]}
+        onSaved={vi.fn()}
+        today={today}
+      />
+    )
+    const { rerender } = render(card('2026-12-31'))
+    fireEvent.click(screen.getByText('牛乳'))
+    const date = () => screen.getByLabelText('日付') as HTMLInputElement
+    expect(date().value).toBe('2026-12-31')
+    rerender(card('2027-01-01'))
+    expect(date().value).toBe('2027-01-01')
+
+    fireEvent.change(date(), { target: { value: '2026-12-20' } })
+    rerender(card('2027-01-02'))
+    expect(date().value).toBe('2026-12-20')
+  })
+
   it('keeps the list to names and compares in the detail', () => {
     render(<Harness onSelect={vi.fn()} records={sampleRecords} />)
     expect(screen.getByTestId('draggable').textContent).toBe('牛乳')

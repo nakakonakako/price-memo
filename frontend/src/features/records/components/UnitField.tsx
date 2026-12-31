@@ -95,6 +95,7 @@ export function UnitField({
 
   const select = (
     <select
+      aria-label="単位"
       className={fieldClass}
       value={selectValue}
       disabled={disabled}
@@ -113,6 +114,7 @@ export function UnitField({
     customActiveForValue ? (
       <input
         type="text"
+        aria-label="単位名"
         className={customClass}
         value={customDraft}
         disabled={disabled}

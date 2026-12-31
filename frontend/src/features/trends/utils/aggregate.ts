@@ -99,32 +99,6 @@ export function dateAxisLabels(
 }
 
 /** Recharts 用: 日付行 × 店舗列（欠けは null） */
-export function toMultiStoreChartData(points: TrendPoint[]): {
-  dates: string[]
-  stores: string[]
-  rows: Record<string, string | number | null>[]
-} {
-  const stores = [...new Set(points.map((p) => p.store))].sort((a, b) =>
-    a.localeCompare(b, 'ja'),
-  )
-  const dates = [...new Set(points.map((p) => p.date))].sort()
-  const rows = dates.map((date) => {
-    const row: Record<string, string | number | null> = { date }
-    for (const store of stores) {
-      const matches = points.filter((p) => p.date === date && p.store === store)
-      if (matches.length === 0) {
-        row[store] = null
-      } else {
-        // 同日同店が複数なら平均
-        row[store] =
-          matches.reduce((sum, p) => sum + p.value, 0) / matches.length
-      }
-    }
-    return row
-  })
-  return { dates, stores, rows }
-}
-
 export function summarizeByStore(points: TrendPoint[]): StoreSummary[] {
   const byStore = new Map<string, TrendPoint[]>()
   for (const p of points) {
@@ -189,13 +163,11 @@ export function priceBasisLabel(unit: PriceUnit, basis: PriceBasis): string {
     : `円/${unitLabel(unit)}`
 }
 
-export const STORE_COLORS = [
-  '#1c1917',
-  '#b45309',
-  '#0f766e',
-  '#1d4ed8',
-  '#7c3aed',
-  '#be123c',
-  '#365314',
-  '#9a3412',
-]
+/**
+ * 縦軸の数字に要る幅。一番上の目盛りは切りのよい値まで上がるので、
+ * 最大の値より1桁増えることも見込む（80,001 なら 100,000）
+ */
+export function yAxisWidthFor(values: number[]): number {
+  const top = Math.ceil(Math.max(0, ...values) * 1.5)
+  return Math.max(44, String(top).length * 9 + 14)
+}

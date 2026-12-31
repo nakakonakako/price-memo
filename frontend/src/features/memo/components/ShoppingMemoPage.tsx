@@ -11,6 +11,7 @@ import { ScrollToTopButton } from '@/components/ScrollToTopButton'
 import { TrashDragProvider, MemoTrashZone } from '@/components/trash/TrashDragProvider'
 import type { DragEndResult } from '@/components/trash/types'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useToday } from '@/hooks/useToday'
 import {
   createFolder,
   filterFolders,
@@ -121,6 +122,7 @@ export function ShoppingMemoPage({
   const { session } = useAuth()
   const authUserId = session?.user?.id ?? null
   const isMobile = useMediaQuery('(max-width: 1023px)')
+  const today = useToday()
   const [allFolders, setAllFolders] = useState<PriceFolder[]>([])
   const [memoItems, setMemoItems] = useState<PriceMemoItem[]>([])
   const [records, setRecords] = useState<PriceRecord[]>([])
@@ -806,7 +808,8 @@ export function ShoppingMemoPage({
           mobileReorderTotal={memoItems.length}
           onRemoveFromMemo={() => void removeFromMemo(item.folder_id)}
           detailContainer={isMobile ? undefined : detailContainer}
-          selected={!isMobile && selectedId === item.folder_id}
+          selected={selectedId === item.folder_id}
+          today={today}
           onSelect={() => setSelectedFolderId(item.folder_id)}
           onOpenFolder={
             onOpenFolder ? () => onOpenFolder(item.folder_id) : undefined
@@ -957,11 +960,18 @@ export function ShoppingMemoPage({
           <EmptyState title="まだメモがありません">
             買う予定の品目を「メモを追加」で並べておくと、店頭の値段を前の記録と比べられます。
           </EmptyState>
-        ) : isMobile ? (
-          <>
+        ) : (
+          // 画面の向きが変わっても入力中の値を失わないよう、どの幅でも同じ組み立てにする
+          <div
+            className={
+              isMobile
+                ? ''
+                : 'rm-scrollbar-stable -ml-2 -mr-4 min-h-0 flex-1 overflow-y-auto px-0.5 py-0.5'
+            }
+          >
             <MemoMobileReorderProvider
               folderIds={dragIds}
-              disabled={interactionsLocked}
+              disabled={!isMobile || interactionsLocked}
               onCommit={(draggedId, beforeId) => {
                 void handleMobileReorderCommit(draggedId, beforeId)
               }}
@@ -969,10 +979,6 @@ export function ShoppingMemoPage({
             >
               {memoList}
             </MemoMobileReorderProvider>
-          </>
-        ) : (
-          <div className="rm-scrollbar-stable -ml-2 -mr-4 min-h-0 flex-1 overflow-y-auto px-0.5 py-0.5">
-            {memoList}
           </div>
         )}
       </section>
@@ -989,10 +995,6 @@ export function ShoppingMemoPage({
       )}
     </div>
   )
-
-  if (isMobile) {
-    return page
-  }
 
   return (
     <TrashDragProvider onDragEnd={handleDragEnd}>

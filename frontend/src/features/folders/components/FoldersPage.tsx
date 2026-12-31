@@ -1309,14 +1309,8 @@ export function FoldersPage({
                   }
                   onCopy={() => handleCopyRecord(record)}
                   onEdit={() => setEditingRecord(record)}
-                  onDelete={
-                    isLargeScreen ? () => setDeletingRecord(record) : undefined
-                  }
-                  onSwipeDelete={
-                    isLargeScreen
-                      ? undefined
-                      : () => void requestDeleteRecord(record)
-                  }
+                  onDelete={() => setDeletingRecord(record)}
+                  swipeToDelete={!isLargeScreen}
                 />
               ))}
             </ul>
