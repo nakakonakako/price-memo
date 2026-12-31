@@ -30,15 +30,18 @@ export function FolderNameFields({
 }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <input
-        type="text"
-        aria-label="フォルダ名"
-        value={name}
-        onChange={(event) => onNameChange(event.target.value)}
-        className={fieldClass}
-        autoFocus
-        disabled={disabled}
-      />
+      <label className="block space-y-1">
+        <span className="text-sm text-[var(--rm-text-secondary)]">品目名</span>
+        <input
+          type="text"
+          value={name}
+          onChange={(event) => onNameChange(event.target.value)}
+          placeholder="鶏むね肉"
+          className={fieldClass}
+          autoFocus
+          disabled={disabled}
+        />
+      </label>
       <div className={`flex min-w-0 items-center gap-1 ${rowSecondaryMinH}`}>
         <div className={`flex min-w-0 flex-1 items-center ${rowSecondaryMinH}`}>
           {readingExpanded ? (
@@ -69,6 +72,7 @@ export function FolderNameFields({
               type="button"
               onClick={() => onReadingExpandedChange(true)}
               disabled={disabled}
+              title="ひらがなでの検索と、名前順の並びに使います"
               className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm font-bold text-[var(--rm-primary)] hover:bg-[var(--rm-surface-muted)] disabled:opacity-50"
             >
               <Plus aria-hidden="true" className="h-4 w-4" />

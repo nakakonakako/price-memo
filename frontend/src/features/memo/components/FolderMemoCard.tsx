@@ -724,8 +724,8 @@ export function FolderMemoCard({
         selected &&
         detailContainer != null &&
         createPortal(
-          <div className="grid gap-x-8 gap-y-5 2xl:grid-cols-2">
-            <div className="min-w-0 space-y-4">
+          <div className="grid items-start gap-4 2xl:grid-cols-2">
+            <div className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:p-5">
               <div className="flex flex-wrap items-start gap-2">
                 <h2 className="min-w-0 pt-1 text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
                   {displayName}
@@ -766,12 +766,14 @@ function RecentRecords({
     .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
     .slice(0, RECENT_RECORD_LIMIT)
   return (
-    <section className="min-w-0">
-      <h3 className="text-sm font-bold text-[var(--rm-text-secondary)]">
+    <section className="rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-4 xl:p-5">
+      <h3 className="font-bold">
         最近の記録
-        <span className="ml-2 font-normal">{valueLabel}</span>
+        <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
+          {valueLabel}
+        </span>
       </h3>
-      <ul className="mt-1 divide-y divide-[var(--rm-border-subtle)] border-y border-[var(--rm-border-subtle)]">
+      <ul className="mt-2 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)]">
         {recent.map((record) => {
           const basis = defaultBasis(record.unit)
           const value = trialDisplayValue(

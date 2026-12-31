@@ -19,6 +19,10 @@ type Props = {
   onDelete?: () => void
   /** スマホの左スワイプ。その場で削除する */
   onSwipeDelete?: () => void
+  /** グラフで選ばれている記録。枠を付けて示す */
+  focused?: boolean
+  /** マウスを重ねたとき。グラフの点と合わせるために使う */
+  onHover?: () => void
 }
 
 function unitPriceText(record: PriceRecord) {
@@ -42,37 +46,46 @@ export function CatalogRecordRow({
   onEdit,
   onDelete,
   onSwipeDelete,
+  focused = false,
+  onHover,
 }: Props) {
   const price = unitPriceText(record)
   const row = (
-    <div className="flex min-w-0 items-center gap-1 bg-[var(--rm-surface)] py-2">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-bold">{peerLabel}</p>
-          <p className="rm-amount text-sm text-[var(--rm-text-muted)]">
-            {record.recorded_at}
-          </p>
-          {record.note?.trim() && (
-            <p className="text-sm text-[var(--rm-text-secondary)] [overflow-wrap:anywhere]">
-              {record.note}
-            </p>
-          )}
-        </div>
-        <div className="shrink-0 text-right">
+    <div
+      className={`flex min-w-0 items-center gap-1 py-2 transition-colors lg:rounded-md lg:pl-2 ${
+        focused
+          ? 'bg-[var(--rm-primary-subtle)] shadow-[inset_0_0_0_1.5px_var(--rm-primary)]'
+          : 'bg-[var(--rm-surface)]'
+      }`}
+    >
+      {/* 狭いときは左右2段、広いときは1行に並べて真ん中を空けない */}
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 @xl:grid-cols-[6.5rem_minmax(0,1fr)_8rem_7.5rem]">
+        <p className="truncate font-bold @xl:col-start-2 @xl:row-start-1">
+          {peerLabel}
+        </p>
+        <p className="rm-amount text-right font-bold @xl:col-start-4 @xl:row-start-1">
           {price && (
-            <p className="rm-amount font-bold">
+            <>
               {price.value}
               <span className="text-xs font-normal text-[var(--rm-text-muted)]">
                 {' '}
                 / {price.per}
               </span>
-            </p>
+            </>
           )}
-          <p className="rm-amount text-sm text-[var(--rm-text-secondary)]">
-            {formatYen(record.price, 0)} / {record.amount}
-            {unitLabel(record.unit)}
+        </p>
+        <p className="rm-amount text-sm text-[var(--rm-text-muted)] @xl:col-start-1 @xl:row-start-1">
+          {record.recorded_at}
+        </p>
+        <p className="rm-amount text-right text-sm text-[var(--rm-text-secondary)] @xl:col-start-3 @xl:row-start-1">
+          {formatYen(record.price, 0)} / {record.amount}
+          {unitLabel(record.unit)}
+        </p>
+        {record.note?.trim() && (
+          <p className="col-span-2 text-sm text-[var(--rm-text-secondary)] [overflow-wrap:anywhere] @xl:col-span-3 @xl:col-start-2">
+            {record.note}
           </p>
-        </div>
+        )}
       </div>
       <div className="flex shrink-0 items-center">
         <IconButton Icon={Copy} label="複製" onClick={onCopy} />
@@ -90,7 +103,12 @@ export function CatalogRecordRow({
   )
 
   return (
-    <li className="min-w-0">
+    <li
+      className="min-w-0 @container"
+      data-record-id={record.id}
+      data-focused={focused}
+      onMouseEnter={onHover}
+    >
       {onSwipeDelete ? (
         <SwipeToDeleteRow onDelete={onSwipeDelete}>{row}</SwipeToDeleteRow>
       ) : (

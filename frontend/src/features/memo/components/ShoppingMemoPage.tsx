@@ -62,7 +62,7 @@ const nameCollator = new Intl.Collator('ja', {
 })
 
 const DELETED_FOLDER_PERSISTENCE_MESSAGE =
-  '削除したフォルダがまだ残っています。ページを再読み込みしてください。'
+  '削除した品目がまだ残っています。ページを再読み込みしてください。'
 
 function preserveCurrentMemoOrder(
   serverItems: PriceMemoItem[],
@@ -328,7 +328,7 @@ export function ShoppingMemoPage({
           generation !== allFoldersLoadGenerationRef.current ||
           getCurrentAuthUserId() !== userIdAtStart
         ) {
-          throw new Error('認証状態が変更されたため、フォルダの読み込みを中断しました。')
+          throw new Error('認証状態が変更されたため、品目の読み込みを中断しました。')
         }
         const visible = withoutTombstonedFolders(folderList)
         allFoldersLoadedRef.current = true
@@ -339,7 +339,7 @@ export function ShoppingMemoPage({
           generation === allFoldersLoadGenerationRef.current &&
           getCurrentAuthUserId() === userIdAtStart
         ) {
-          setError(toUserMessage(err, 'フォルダの読み込みに失敗しました。'))
+          setError(toUserMessage(err, '品目の読み込みに失敗しました。'))
         }
         throw err
       }
@@ -832,7 +832,7 @@ export function ShoppingMemoPage({
     <div
       className={
         showDetail
-          ? 'grid h-[calc(100dvh-3rem)] grid-cols-[minmax(0,1fr)_20rem] gap-5 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]'
+          ? 'grid h-[calc(100dvh-3rem)] grid-cols-[minmax(0,1fr)_20rem] gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]'
           : ''
       }
     >
@@ -864,7 +864,7 @@ export function ShoppingMemoPage({
                     }
                     setNewName(value)
                   }}
-                  placeholder="品目名（例: 鶏むね / 牛乳）"
+                  placeholder="品目名"
                   aria-label="品目名"
                   autoComplete="off"
                   autoCorrect="off"
@@ -930,17 +930,17 @@ export function ShoppingMemoPage({
               />
             ) : allFolders.length > 0 && foldersForPick.length === 0 ? (
               <p className="text-center text-sm text-[var(--rm-text-muted)]">
-                追加できるフォルダはありません
+                追加できる品目はありません
               </p>
             ) : newName.trim() ? (
               foldersForPick.length > 0 ? (
                 <p className="text-center text-sm text-[var(--rm-text-muted)]">
-                  一致するフォルダがありません。
+                  一致する品目がありません。
                 </p>
               ) : null
             ) : (
               <p className="text-sm text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
-                登録済みのフォルダは候補に出ます。新しい名前は、そのまま追加できます。
+                登録済みの品目は、入力すると候補に出ます。
               </p>
             )}
           </div>
@@ -980,7 +980,7 @@ export function ShoppingMemoPage({
           <section
             ref={setDetailContainer}
             aria-label="値段の比較"
-            className="rm-card rm-scrollbar-stable h-full overflow-y-auto rounded-[var(--rm-radius-panel)] p-5"
+            className="h-full overflow-y-auto"
           />
           <MemoTrashZone />
         </div>

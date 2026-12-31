@@ -32,9 +32,9 @@ describe('FolderNameFields', () => {
 
   it('shows only the folder name until the reading field is requested', () => {
     const { container } = render(<Harness />)
-    expect(screen.getByRole('textbox', { name: 'フォルダ名' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: '品目名' })).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: '読み仮名（任意）' })).toBeNull()
-    expect(container.querySelector('input[aria-label="フォルダ名"]')?.className).toContain(
+    expect(container.querySelector('input')?.className).toContain(
       'w-full',
     )
     expect(screen.getByRole('button', { name: '保存' })).toBeTruthy()

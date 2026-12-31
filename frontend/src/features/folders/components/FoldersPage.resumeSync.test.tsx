@@ -232,10 +232,8 @@ describe('FoldersPage resume sync', () => {
     await waitFor(() => expect(listFolders).toHaveBeenCalled())
 
     const isSortedByName = () =>
-      screen
-        .getByRole('button', { name: '名前順' })
-        .getAttribute('aria-pressed') === 'true'
-    fireEvent.click(screen.getByRole('button', { name: '名前順' }))
+      screen.queryByRole('button', { name: '並び順: 名前順' }) != null
+    fireEvent.click(screen.getByRole('button', { name: '並び順: 新しい順' }))
     expect(isSortedByName()).toBe(true)
 
     // 全件取得の失敗で、開いているフォルダの古い応答も破棄される
@@ -247,7 +245,7 @@ describe('FoldersPage resume sync', () => {
     listRecords.mockImplementationOnce(() => staleFolderGate)
     fireEvent.click(screen.getByText('A'))
     await waitFor(() =>
-      expect(screen.getByText('中身を読み込み中...')).toBeTruthy(),
+      expect(screen.getByText('記録を読み込み中...')).toBeTruthy(),
     )
 
     listAllRecords.mockRejectedValueOnce(new Error('resume list failed'))

@@ -126,9 +126,8 @@ describe('TrendsPage resume sync', () => {
     await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.getByText('store-a')).toBeTruthy())
 
-    const comboboxes = screen.getAllByRole('combobox')
-    const basisSelect = comboboxes[2]
-    fireEvent.change(basisSelect, { target: { value: 'per_unit' } })
+    const perUnitButton = await screen.findByRole('button', { name: '1g' })
+    fireEvent.click(perUnitButton)
 
     listRecords.mockResolvedValue([
       recordRow('rec-3', 'store-a', 'g'),
@@ -142,16 +141,15 @@ describe('TrendsPage resume sync', () => {
 
     await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.getByText('store-c')).toBeTruthy())
-    expect((basisSelect as HTMLSelectElement).value).toBe('per_unit')
+    expect(perUnitButton.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('refreshes the same trend folder from Broadcast while preserving graph and store settings', async () => {
     render(<TrendsPage active />)
     await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(1))
 
-    const comboboxes = screen.getAllByRole('combobox')
-    const basisSelect = comboboxes[2]
-    fireEvent.change(basisSelect, { target: { value: 'per_unit' } })
+    const perUnitButton = await screen.findByRole('button', { name: '1g' })
+    fireEvent.click(perUnitButton)
     await act(async () => {
       await vi.advanceTimersByTimeAsync(20)
     })
@@ -169,7 +167,7 @@ describe('TrendsPage resume sync', () => {
     })
 
     await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(2))
-    expect((basisSelect as HTMLSelectElement).value).toBe('per_unit')
+    expect(perUnitButton.getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText('store-a').closest('tr')?.className).toContain(
       'bg-[var(--rm-primary-subtle)]',
     )
@@ -183,7 +181,7 @@ describe('TrendsPage resume sync', () => {
     )
 
     await waitFor(() => {
-      expect(screen.queryByText('フォルダを読み込み中...')).toBeNull()
+      expect(screen.queryByText('品目を読み込み中...')).toBeNull()
     })
     await waitFor(() => expect(listRecords).toHaveBeenCalledTimes(1))
     expect(listFolders).toHaveBeenCalledTimes(2)
@@ -197,7 +195,7 @@ describe('TrendsPage resume sync', () => {
     listFolders.mockImplementationOnce(() => initialGate)
 
     render(<TrendsPage active />)
-    expect(screen.getByText('フォルダを読み込み中...')).toBeTruthy()
+    expect(screen.getByText('品目を読み込み中...')).toBeTruthy()
 
     listFolders.mockResolvedValue([folderA])
     act(() => {
@@ -206,7 +204,7 @@ describe('TrendsPage resume sync', () => {
     })
 
     await waitFor(() => {
-      expect(screen.queryByText('フォルダを読み込み中...')).toBeNull()
+      expect(screen.queryByText('品目を読み込み中...')).toBeNull()
     })
     await act(async () => {
       releaseInitial()

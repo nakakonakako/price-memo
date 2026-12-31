@@ -244,7 +244,7 @@ describe('ShoppingMemoPage add candidates', () => {
     expect(within(panel).queryByRole('button', { name: '+ 読み仮名' })).toBeNull()
     expect(within(panel).queryByPlaceholderText('読み仮名（任意）')).toBeNull()
     expect(
-      screen.queryByText('一致するフォルダがありません。'),
+      screen.queryByText('一致する品目がありません。'),
     ).toBeNull()
   })
 
@@ -257,7 +257,7 @@ describe('ShoppingMemoPage add candidates', () => {
       target: { value: 'zzz' },
     })
 
-    const message = screen.getByText('一致するフォルダがありません。')
+    const message = screen.getByText('一致する品目がありません。')
     expect(message.className).toContain('text-center')
     expect(screen.getByRole('button', { name: '+ 読み仮名' })).toBeTruthy()
     expect(
@@ -293,7 +293,7 @@ describe('ShoppingMemoPage add candidates', () => {
     fireEvent.change(screen.getByPlaceholderText(/品目名/), {
       target: { value: '新規品目' },
     })
-    expect(screen.getByText('一致するフォルダがありません。')).toBeTruthy()
+    expect(screen.getByText('一致する品目がありません。')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
 
@@ -304,7 +304,7 @@ describe('ShoppingMemoPage add candidates', () => {
     const panel = addPanel()
     expect(within(panel).queryByRole('button', { name: /メモに追加/ })).toBeNull()
     expect(
-      within(panel).getByText('一致するフォルダがありません。'),
+      within(panel).getByText('一致する品目がありません。'),
     ).toBeTruthy()
 
     await act(async () => {
@@ -383,7 +383,7 @@ describe('ShoppingMemoPage add candidates', () => {
     })
     expect((candidateButton as HTMLButtonElement).disabled).toBe(true)
     expect(
-      within(panel).queryByText('追加できるフォルダはありません'),
+      within(panel).queryByText('追加できる品目はありません'),
     ).toBeNull()
 
     await act(async () => {
@@ -425,7 +425,7 @@ describe('ShoppingMemoPage add candidates', () => {
     fireEvent.change(screen.getByPlaceholderText(/品目名/), {
       target: { value: 'zzz' },
     })
-    expect(screen.getByText('追加できるフォルダはありません')).toBeTruthy()
+    expect(screen.getByText('追加できる品目はありません')).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: /メモに追加/ }),
     ).toBeNull()

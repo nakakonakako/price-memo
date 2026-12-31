@@ -145,7 +145,7 @@ async function attemptDelete(path: DeletePath, result: RefreshResult) {
   await waitFor(() =>
     expect(getStoresCached.mock.calls.length).toBeGreaterThanOrEqual(1),
   )
-  fireEvent.click(screen.getByRole('button', { name: '店ごと' }))
+  fireEvent.click(screen.getByRole('button', { name: '店' }))
   fireEvent.click(await screen.findByText(store.name))
   fireEvent.click(screen.getByRole('button', { name: '店を削除' }))
   expect(deleteStore).not.toHaveBeenCalled()
