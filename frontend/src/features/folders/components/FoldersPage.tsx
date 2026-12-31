@@ -1328,7 +1328,7 @@ export function FoldersPage({
         className={
           isLargeScreen
             ? `mx-auto grid h-[calc(100dvh-3rem)] gap-4 transition-[max-width] duration-300 ease-out ${
-                showDetail && !insightExpanded ? 'max-w-[70rem]' : 'max-w-full'
+                insightExpanded ? 'max-w-full' : 'max-w-[70rem]'
               } ${
                 showDetail
                   ? 'grid-cols-[17rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)]'
