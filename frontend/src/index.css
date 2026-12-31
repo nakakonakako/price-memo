@@ -42,7 +42,6 @@ html {
 
   --rm-primary: #1d4f91;
   --rm-primary-hover: #173f75;
-  --rm-primary-strong: #143766;
   --rm-primary-subtle: #e8eff8;
   --rm-primary-border: #b8c9e2;
   --rm-focus: #1d4f91;
@@ -52,10 +51,6 @@ html {
   --rm-danger-subtle: #fdeceb;
   --rm-danger-border: #f0c4bf;
   --rm-success: #1f7a4d;
-  --rm-success-subtle: #e9f5ef;
-  --rm-warning: #8a5a00;
-  --rm-warning-subtle: #fdf4e3;
-  --rm-warning-border: #ecd5a8;
 
   --rm-radius-control: 6px;
   --rm-radius-card: 6px;
