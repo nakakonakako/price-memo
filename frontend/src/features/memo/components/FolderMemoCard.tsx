@@ -202,10 +202,8 @@ export function FolderMemoCard({
     trialValue != null
 
   const fieldClass = 'rm-field w-full px-2.5 py-2 text-sm'
-  // PCの比較欄は、店頭の値段を打ち込むところを大きく見せる
-  const trialInputSize = isSplit
-    ? 'py-2 text-base font-bold xl:py-2.5 xl:text-xl'
-    : 'py-2 text-sm'
+  // PCの比較欄は、店頭の値段を打ち込むところを少し大きく見せる
+  const trialInputSize = isSplit ? 'py-2 text-base' : 'py-2 text-sm'
 
   const setTrialUnit = (next: PriceUnit) => {
     setUnitChoice(next)
@@ -450,7 +448,7 @@ export function FolderMemoCard({
             この商品の単価{' '}
             <span
               className={`rm-amount font-bold text-[var(--rm-text-primary)] ${
-                isSplit ? 'mx-1 text-xl xl:text-2xl' : ''
+                isSplit ? 'text-lg' : ''
               }`}
             >
               {formatYen(trialValue, 1)}
@@ -744,10 +742,10 @@ export function FolderMemoCard({
         selected &&
         detailContainer != null &&
         createPortal(
-          <div className="grid gap-4 2xl:h-full 2xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] 2xl:grid-rows-[1fr_16rem]">
-            <div className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:space-y-5 xl:p-5">
+          <div className="grid gap-4 2xl:h-full 2xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] 2xl:grid-rows-[1fr_18rem]">
+            <div className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:p-5">
               <div className="flex flex-wrap items-start gap-2">
-                <h2 className="min-w-0 pt-1 text-lg xl:text-xl font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
+                <h2 className="min-w-0 pt-1 text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
                   {displayName}
                 </h2>
                 {actions}
@@ -912,7 +910,7 @@ function MemoStatsGrid({
   showStatDiffs: boolean
   trialValue: number | null
   desktop?: boolean
-  /** PCの比較欄。いちばん見たい数字なので大きく出す */
+  /** PCの比較欄。いちばん見たい数字なので、一覧より少し大きく出す */
   large?: boolean
 }) {
   const gridClass = desktop
@@ -993,14 +991,14 @@ function StatCell({
       : 'font-bold text-[var(--rm-warning)]'
 
   const statMainClass = `font-bold tabular-nums leading-tight ${
-    large ? 'text-xl xl:text-3xl' : desktop ? 'text-base' : 'text-lg'
+    large ? 'text-xl' : desktop ? 'text-base' : 'text-lg'
   } ${highlightMin ? 'text-[var(--rm-success)]' : 'text-[var(--rm-text-primary)]'}`
 
   return (
     <div
       className={`min-w-0 ${
         large
-          ? 'flex min-h-20 flex-col justify-center gap-0.5 rounded-md bg-[var(--rm-surface-subtle)] px-1 py-2 xl:min-h-24'
+          ? 'flex min-h-[4.5rem] flex-col justify-center rounded-md bg-[var(--rm-surface-subtle)] px-1 py-1.5'
           : 'px-0.5'
       } ${className}`}
     >

@@ -142,7 +142,7 @@ export function comparisonDiffFontClass(
   const base =
     'max-w-full overflow-hidden text-ellipsis whitespace-nowrap tabular-nums leading-tight'
   if (large) {
-    return `${base} ${label.length <= 8 ? 'text-xl xl:text-3xl' : 'text-lg xl:text-2xl'}`
+    return `${base} ${label.length <= 8 ? 'text-xl' : 'text-lg'}`
   }
   if (desktop) {
     return `${base} text-base sm:text-lg`
