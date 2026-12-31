@@ -7,6 +7,17 @@ export function shouldCancelLongPress(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) > MEMO_REORDER_LONG_PRESS_MOVE_CANCEL_PX
 }
 
+/** つまみ（⠿）を上下に動かしたとみなす距離。横の動きは左スワイプの削除に譲る */
+const GRIP_DRAG_START_PX = 4
+
+export function startsGripDrag(dx: number, dy: number): boolean {
+  return Math.abs(dy) >= GRIP_DRAG_START_PX && Math.abs(dy) > Math.abs(dx)
+}
+
+export function isReorderGripTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest('[data-memo-grip]')
+}
+
 export function isInteractiveReorderTarget(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
