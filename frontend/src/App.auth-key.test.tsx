@@ -219,4 +219,22 @@ describe('App auth-keyed remount', () => {
     render(<App />)
     expect(realtimeMocks.subscribe).not.toHaveBeenCalled()
   })
+
+  it('shows the privacy policy without a session', () => {
+    useAuth.mockReturnValue({
+      session: null,
+      isLoading: false,
+      logout: vi.fn(),
+    })
+    window.history.replaceState(null, '', '/privacy/')
+    try {
+      render(<App />)
+      expect(
+        screen.getByRole('heading', { name: 'プライバシーポリシー' }),
+      ).toBeTruthy()
+      expect(screen.queryByTestId('auth')).toBeNull()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
 })

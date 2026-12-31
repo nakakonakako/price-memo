@@ -5,8 +5,6 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useVisualViewportOverlay } from '@/hooks/useVisualViewportOverlay'
 
-export type DialogShellWidth = 'default' | 'wide'
-
 type Props = {
   open: boolean
   onClose: () => void
@@ -14,8 +12,6 @@ type Props = {
   children: ReactNode
   zIndexClass?: string
   titleId?: string
-  /** `wide` is for long-form disclosure (~720px on desktop). Default keeps `max-w-lg`. */
-  width?: DialogShellWidth
 }
 
 export function DialogShell({
@@ -25,7 +21,6 @@ export function DialogShell({
   children,
   zIndexClass = 'z-[80]',
   titleId = 'dialog-title',
-  width = 'default',
 }: Props) {
   const isMobile = useMediaQuery('(max-width: 1023px)')
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -105,9 +100,7 @@ export function DialogShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`rm-pop relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-[var(--rm-radius-panel)] border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)] ${
-          width === 'wide' ? 'max-w-[720px]' : 'max-w-lg'
-        }`}
+        className={`rm-pop relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-[var(--rm-radius-panel)] border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] shadow-[var(--rm-shadow-popover)] max-w-lg`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {content}

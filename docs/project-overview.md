@@ -70,7 +70,7 @@
 
 B の認証済み画面状態は `session.user.id` 単位で保持し、ユーザーが切り替わるとタブ・keep-alive 画面・入力状態を破棄する。同じユーザーのトークン更新では画面状態を維持する。ユーザー固有の店舗キャッシュも認証ユーザー切替時に破棄し、旧世代の非同期結果はキャッシュや画面へ反映しない。
 
-サイドバー（スマホはアカウントメニュー）の「データの削除」から、ログイン中の本人がB側の4テーブル（`price_folders`、`price_records`、`price_memo_items`、`price_stores`）を一括削除できる。AuthアカウントとA側レシートデータは削除せず、成功後にBの画面状態・店舗キャッシュを初期化する。ログイン前（認証画面）とログイン後（データ管理）の両方から、同じ「データの取り扱い」説明ダイアログを開ける。詳細は [spec-data-management.md](./spec-data-management.md)。
+サイドバー（スマホはアカウントメニュー）の「データの削除」から、ログイン中の本人が、単価メモのデータ（`price_folders`、`price_records`、`price_memo_items`、`price_stores`）かアカウントを削除できる。データだけの削除ではAuthアカウントとA側のデータは残る。アカウントは A と共有しているため、アカウントの削除では A 側のデータも消える。詳細は [spec-data-management.md](./spec-data-management.md)。
 
 分離したいのは次だけ:
 
@@ -142,6 +142,8 @@ Supabase（A の Dev または Prod）
 | `records` | （旧）記録 | **廃止** | フォルダの「＋」モーダルに統合 |
 | `link` | （旧）レシート紐付け | **廃止** | 独立タブと記録追加モーダルの下書き検索を撤去 |
 | `inquiry` | 店頭照会（OCR） | **延期** | 値札 OCR。本流にしない → [spec-shopping-memo.md](./spec-shopping-memo.md) |
+
+ログインなしで開けるプライバシーポリシー（`/privacy`、`frontend/src/components/PrivacyPolicyPage.tsx`）がある。構成と文言は AI家計簿の同じページにそろえる。取得する情報、外部サービス、削除方法を変えるときは、このページと改定日も更新する。
 
 ログイン画面の「ログインせずに試す」で、ログインなしのデモを開ける（`frontend/src/demo/`）。
 
@@ -332,7 +334,7 @@ price-memo/
 | [README.md](./README.md) | docs 索引 |
 | [spec-split-receipt-and-unit-price.md](./spec-split-receipt-and-unit-price.md) | A/B 分離方針 |
 | [spec-shopping-memo.md](./spec-shopping-memo.md) | 買い物メモ（店頭リスト・統計・試算） |
-| [spec-data-management.md](./spec-data-management.md) | price-memoデータの本人による一括削除 |
+| [spec-data-management.md](./spec-data-management.md) | 本人によるデータ・アカウントの削除とプライバシーポリシー |
 | [spec-folders-catalog.md](./spec-folders-catalog.md) | フォルダタブ（品目名・店名・記録 UI） |
 | [spec-trends.md](./spec-trends.md) | 値段推移（グラフ・店舗一覧） |
 | [spec-realtime-sync.md](./spec-realtime-sync.md) | 他端末変更のPrivate Broadcast通知と再取得 |
@@ -344,6 +346,7 @@ price-memo/
 
 | 日付 | 内容 |
 |------|------|
+| 2026-12-31 | 「データの取り扱い」をプライバシーポリシー（`/privacy`）に変更。アカウントの削除を追加し、DB契約に `delete_my_account()` を追加 |
 | 2026-12-31 | 見本データで試せる、ログインなしのデモを追加 |
 | 2026-12-31 | AI家計簿と色・書体・部品・配置をそろえ、PC をサイドバーと2列表示に変更。使い方タブとデータ管理画面を廃止し、画面内の説明とダイアログに置き換え |
 | 2026-11-29 | ホーム画面用アイコン・favicon・Web App Manifestを追加 |
