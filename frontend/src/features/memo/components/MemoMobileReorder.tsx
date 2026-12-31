@@ -158,7 +158,8 @@ export function MemoMobileReorderProvider({
   const touchSessionRef = useRef({
     folderId: '',
     cardEl: null as HTMLElement | null,
-    touchId: -1,
+    /** 触れていなければ null。iPhone では指の番号が負にもなるので、数で表さない */
+    touchId: null as number | null,
     startX: 0,
     startY: 0,
     touchStartAt: 0,
@@ -203,7 +204,7 @@ export function MemoMobileReorderProvider({
     touchSessionRef.current = {
       folderId: '',
       cardEl: null,
-      touchId: -1,
+      touchId: null,
       startX: 0,
       startY: 0,
       touchStartAt: 0,
@@ -221,7 +222,7 @@ export function MemoMobileReorderProvider({
   const cancelPendingLongPress = useCallback(() => {
     if (touchSessionRef.current.dragActive) return
     clearLongPressTimer()
-    touchSessionRef.current.touchId = -1
+    touchSessionRef.current.touchId = null
     setGesturePhase('idle')
   }, [clearLongPressTimer])
 
@@ -354,7 +355,7 @@ export function MemoMobileReorderProvider({
 
     const onDocumentTouchMove = (e: TouchEvent) => {
       const s = touchSessionRef.current
-      if (s.touchId < 0) return
+      if (s.touchId === null) return
 
       const touch = Array.from(e.touches).find(
         (t) => t.identifier === s.touchId,
@@ -399,7 +400,7 @@ export function MemoMobileReorderProvider({
 
     const onDocumentTouchEnd = (e: TouchEvent) => {
       const s = touchSessionRef.current
-      if (s.touchId < 0) return
+      if (s.touchId === null) return
       const endedTouch = Array.from(e.changedTouches).find(
         (t) => t.identifier === s.touchId,
       )
@@ -474,7 +475,7 @@ export function MemoMobileReorderProvider({
           cancelActiveDrag()
           recoveredStaleDrag = true
         } else if (
-          session.touchId >= 0 &&
+          session.touchId !== null &&
           !Array.from(e.touches).some(
             (touch) => touch.identifier === session.touchId,
           )
@@ -554,7 +555,7 @@ export function MemoMobileReorderProvider({
         cancelActiveDrag()
         return
       }
-      if (s.touchId >= 0 || s.longPressTimer != null) {
+      if (s.touchId !== null || s.longPressTimer != null) {
         resetTouchSession()
       }
     },
@@ -569,7 +570,7 @@ export function MemoMobileReorderProvider({
         cancelActiveDrag()
         return
       }
-      if (s.touchId >= 0 || s.longPressTimer != null) {
+      if (s.touchId !== null || s.longPressTimer != null) {
         resetTouchSession()
       }
     }
