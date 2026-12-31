@@ -152,6 +152,26 @@ describe('FoldersPage detail on wide screens', () => {
     expect(screen.queryByRole('button', { name: '古い点' })).toBeNull()
   })
 
+  it('narrows the records of an item to one store while the chart is closed', async () => {
+    listAllRecords.mockResolvedValue([
+      record('milk-new', 'milk', '2026-02-01'),
+      { ...record('milk-b', 'milk', '2026-01-01'), store_name: '店B' },
+    ])
+    render(<FoldersPage />)
+    fireEvent.click(screen.getByRole('button', { name: /^牛乳の記録/ }))
+    const table = await screen.findByRole('region', { name: '店別の単価' })
+    fireEvent.click(within(table).getByRole('button', { name: '店B' }))
+    expect(rowOf('milk-b')).toBeTruthy()
+    expect(rowOf('milk-new')).toBeNull()
+
+    // 開いている間は一覧を絞らず、閉じたら全件に戻る
+    const toggle = screen.getByRole('button', { name: /推移を/ })
+    fireEvent.click(toggle)
+    expect(rowOf('milk-new')).toBeTruthy()
+    fireEvent.click(toggle)
+    expect(rowOf('milk-new')).toBeTruthy()
+  })
+
   it('narrows the records of a store to one item and back', async () => {
     render(<FoldersPage />)
     fireEvent.click(screen.getByRole('button', { name: '店' }))

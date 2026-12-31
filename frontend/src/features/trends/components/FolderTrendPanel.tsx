@@ -83,6 +83,8 @@ type Props = {
   layout?: 'stack' | 'folder' | 'memo'
   /** 見出しに添える範囲（例: 直近10件） */
   note?: string
+  /** 開いたときに絞り込んでおく店 */
+  initialStore?: { name: string; unit: PriceUnit } | null
   /** 追加・変更した直後の記録。単位や店の絞り込みで隠れていたら見せる */
   revealRecord?: PriceRecord | null
   /** 隣の記録一覧と選択を共有するとき。渡さなければこの中だけで選ぶ */
@@ -100,6 +102,7 @@ export function FolderTrendPanel({
   recordsLoading: recordsLoadingProp,
   layout = 'stack',
   note,
+  initialStore = null,
   revealRecord = null,
   selection,
   resumeSyncActive = false,
@@ -111,7 +114,14 @@ export function FolderTrendPanel({
   } | null>(null)
   const [fetchLoading, setFetchLoading] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
-  const [savedView, setSavedView] = useState<TrendView | null>(null)
+  const [savedView, setSavedView] = useState<TrendView | null>(
+    initialStore && {
+      folderId,
+      unit: initialStore.unit,
+      basis: 'per_100',
+      store: initialStore.name,
+    },
+  )
   // 単位・基準・店の選択は品目ごと。別の品目へ移ったら最初の状態に戻る
   const view: TrendView =
     savedView?.folderId === folderId
