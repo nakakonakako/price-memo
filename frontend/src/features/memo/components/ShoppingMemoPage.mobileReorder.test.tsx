@@ -504,11 +504,11 @@ describe('ShoppingMemoPage mobile reorder', () => {
     expect(reorderMemoItems).not.toHaveBeenCalled()
   })
 
-  it('uses compact sibling row height for lifted placeholder', async () => {
+  it('keeps the lifted row its own height so the list does not move', async () => {
     listMemoItems.mockResolvedValue([memoItem('folder-a', 0), memoItem('folder-b', 1)])
     reorderMemoItems.mockResolvedValue(undefined)
 
-    const compactRowHeight = 52
+    const rowHeight = 52
 
     await withListItemRectsAsync(async () => {
       renderPage()
@@ -530,9 +530,11 @@ describe('ShoppingMemoPage mobile reorder', () => {
         const placeholder = document.querySelector(
           'li [aria-hidden="true"].border-dashed',
         ) as HTMLElement | null
-        expect(placeholder?.style.height).toBe(`${compactRowHeight}px`)
+        expect(placeholder?.style.height).toBe(`${rowHeight}px`)
+        // ほかの行の単価も隠さない
+        expect(folderCardLi('A').textContent).toContain('記録なし')
       })
-    }, compactRowHeight)
+    }, rowHeight)
   })
 
   it('does not start reorder when swiping horizontally for delete', async () => {
@@ -673,7 +675,7 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
   })
 
-  it('keeps open state and form input after a successful compact-list reorder', async () => {
+  it('keeps open state and form input after a successful reorder', async () => {
     listMemoItems.mockResolvedValue([memoItem('folder-a', 0), memoItem('folder-b', 1)])
     reorderMemoItems.mockResolvedValue(undefined)
 

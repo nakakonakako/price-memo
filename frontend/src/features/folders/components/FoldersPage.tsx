@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
+import { IconButton } from '@/components/ui/IconButton'
 import { LoadError } from '@/components/ui/LoadError'
 import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -109,7 +110,8 @@ const SORT_LABELS: Record<CatalogSort, string> = {
   name: '名前順',
 }
 
-const cardClass = 'rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-3 sm:p-4'
+const cardClass =
+  'rm-card min-w-0 rounded-[var(--rm-radius-panel)] px-3 py-2 sm:p-4'
 
 const nameCollator = new Intl.Collator('ja', {
   numeric: true,
@@ -986,31 +988,47 @@ export function FoldersPage({
         })
       }
       disabled={isMutating}
+      className="max-lg:px-4"
     >
       <Plus aria-hidden="true" className="h-4 w-4" />
       {noun}を追加
     </Button>
   )
 
+  const viewSwitch = (
+    <SegmentedControl
+      label="一覧の切り替え"
+      options={VIEW_OPTIONS}
+      value={catalogView}
+      onChange={(view) => {
+        setCatalogView(view)
+        setCatalogQuery('')
+        setRecordsError(null)
+      }}
+    />
+  )
+
   const listSection = (
     <section
       aria-label={`${noun}の一覧`}
-      className="rm-card flex min-h-0 min-w-0 flex-col rounded-[var(--rm-radius-panel)] gap-3 p-3 sm:p-4"
+      className="rm-card flex min-h-0 min-w-0 flex-col rounded-[var(--rm-radius-panel)] gap-2 p-2 lg:gap-3 lg:p-4"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">フォルダ</h2>
-        {addCatalogButton}
-      </div>
-      <SegmentedControl
-        label="一覧の切り替え"
-        options={VIEW_OPTIONS}
-        value={catalogView}
-        onChange={(view) => {
-          setCatalogView(view)
-          setCatalogQuery('')
-          setRecordsError(null)
-        }}
-      />
+      {isLargeScreen ? (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">フォルダ</h2>
+            {addCatalogButton}
+          </div>
+          {viewSwitch}
+        </>
+      ) : (
+        // 画面の名前は下のタブで分かるので、切り替えと追加を1段にまとめる
+        <div className="flex items-center gap-2">
+          <h2 className="sr-only">フォルダ</h2>
+          <div className="min-w-0 flex-1">{viewSwitch}</div>
+          {addCatalogButton}
+        </div>
+      )}
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
@@ -1131,80 +1149,108 @@ export function FoldersPage({
     </section>
   )
 
-  // 1280px 未満では、見出しのボタンが1段に収まるようにアイコンを省く
-  const editButtons = (
-    <div className="flex items-center gap-2">
-      <Button variant="secondary" onClick={openRename} className="max-xl:px-3">
-        <Pencil aria-hidden="true" className="h-4 w-4 max-xl:hidden" />
-        名前変更
-      </Button>
-      <Button
-        variant="danger"
-        aria-label={`${noun}を削除`}
-        className="border border-[var(--rm-danger-border)] py-2"
-        onClick={() => {
-          if (detailFolder) setDeleteConfirmFolderId(detailFolder.id)
-          else if (detailStore) setDeleteConfirmStoreId(detailStore.id)
-        }}
-      >
-        <Trash2 aria-hidden="true" className="h-4 w-4 max-xl:hidden" />
-        削除
-      </Button>
+  const askDelete = () => {
+    if (detailFolder) setDeleteConfirmFolderId(detailFolder.id)
+    else if (detailStore) setDeleteConfirmStoreId(detailStore.id)
+  }
+  const recordCountText = listedRecords && (
+    <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
+      {storeItem && `${folderNames.get(storeItem.folderId) ?? ''} `}
+      {listedRecords.length}件
+    </span>
+  )
+  const addRecordButton = (
+    <Button onClick={openAddRecord} className="max-xl:px-3 max-sm:min-h-10">
+      <Plus aria-hidden="true" className="h-4 w-4 lg:max-xl:hidden" />
+      記録を追加
+    </Button>
+  )
+  // スマホでは、記録の枠の見出しに追加のボタンを置く。記録がないときも同じ位置に出す
+  const mobileRecordsHeading = !isLargeScreen && (
+    <div className="flex items-center justify-between gap-2">
+      <h3 className="font-bold">
+        記録
+        {recordCountText}
+      </h3>
+      {addRecordButton}
     </div>
   )
 
   const detailSection = detailName != null && (
     <section
       aria-label={`${detailName}の記録`}
-      className="flex min-h-0 min-w-0 flex-col gap-4 rm-scrollbar-stable lg:-mr-3 lg:overflow-y-auto"
+      className="flex min-h-0 min-w-0 flex-col gap-2 rm-scrollbar-stable lg:-mr-3 lg:gap-4 lg:overflow-y-auto"
     >
-      <div className={`${cardClass} shrink-0 space-y-3`}>
-        {!isLargeScreen && (
-          <div className="flex items-center justify-between gap-2">
-            <Button
-              variant="secondary"
+      <div
+        className={`${cardClass} shrink-0 space-y-3 max-lg:py-1 max-lg:pr-1 max-lg:pl-1`}
+      >
+        {isLargeScreen ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">
+              {detailName}
+            </h2>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {hasInsight && (
+                <Button
+                  // 閉じている間はアイコンの色だけで目立たせ、青地は開いている印にする
+                  variant={insightOpen ? 'accent' : 'secondary'}
+                  aria-expanded={insightOpen}
+                  className="max-xl:gap-1 max-xl:px-2"
+                  onClick={toggleInsight}
+                >
+                  <ChartLine
+                    aria-hidden="true"
+                    className="h-4 w-4 text-[var(--rm-primary)]"
+                  />
+                  {detailFolder
+                    ? insightOpen
+                      ? '推移を閉じる'
+                      : '推移を見る'
+                    : insightOpen
+                      ? '品目別を閉じる'
+                      : '品目別に見る'}
+                </Button>
+              )}
+              {/* 1280px 未満では、1段に収まるようにアイコンを省く */}
+              <Button
+                variant="secondary"
+                onClick={openRename}
+                className="max-xl:px-3"
+              >
+                <Pencil aria-hidden="true" className="h-4 w-4 max-xl:hidden" />
+                名前変更
+              </Button>
+              <Button
+                variant="danger"
+                aria-label={`${noun}を削除`}
+                className="border border-[var(--rm-danger-border)] py-2"
+                onClick={askDelete}
+              >
+                <Trash2 aria-hidden="true" className="h-4 w-4 max-xl:hidden" />
+                削除
+              </Button>
+              {addRecordButton}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center">
+            <IconButton
+              Icon={ArrowLeft}
+              label="一覧へ戻る"
               onClick={closeCatalogDetail}
-              className="max-lg:px-3"
-            >
-              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-              一覧へ戻る
-            </Button>
-            {editButtons}
+            />
+            <h2 className="min-w-0 flex-1 px-1 text-lg leading-snug font-bold [overflow-wrap:anywhere]">
+              {detailName}
+            </h2>
+            <IconButton Icon={Pencil} label="名前変更" onClick={openRename} />
+            <IconButton
+              Icon={Trash2}
+              label={`${noun}を削除`}
+              tone="danger"
+              onClick={askDelete}
+            />
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">
-            {detailName}
-          </h2>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {hasInsight && (
-              <Button
-                // 閉じている間はアイコンの色だけで目立たせ、青地は開いている印にする
-                variant={insightOpen ? 'accent' : 'secondary'}
-                aria-expanded={insightOpen}
-                className="max-xl:gap-1 max-xl:px-2"
-                onClick={toggleInsight}
-              >
-                <ChartLine
-                  aria-hidden="true"
-                  className="h-4 w-4 text-[var(--rm-primary)]"
-                />
-                {detailFolder
-                  ? insightOpen
-                    ? '推移を閉じる'
-                    : '推移を見る'
-                  : insightOpen
-                    ? '品目別を閉じる'
-                    : '品目別に見る'}
-              </Button>
-            )}
-            {isLargeScreen && editButtons}
-            <Button onClick={openAddRecord} className="lg:max-xl:px-3">
-              <Plus aria-hidden="true" className="h-4 w-4 lg:max-xl:hidden" />
-              記録を追加
-            </Button>
-          </div>
-        </div>
         {!isLargeScreen && listError && (
           <ErrorMessage>{listError}</ErrorMessage>
         )}
@@ -1212,7 +1258,8 @@ export function FoldersPage({
       </div>
 
       {detailLoadFailed ? (
-        <div className={cardClass}>
+        <div className={`${cardClass} space-y-2`}>
+          {mobileRecordsHeading}
           <LoadError
             onRetry={() => {
               if (detailFolder) void loadFolderRecords(detailFolder.id)
@@ -1221,11 +1268,13 @@ export function FoldersPage({
           />
         </div>
       ) : detailRecords === undefined || listedRecords === undefined ? (
-        <div className={cardClass}>
+        <div className={`${cardClass} space-y-2`}>
+          {mobileRecordsHeading}
           <LoadingMessage>記録を読み込み中...</LoadingMessage>
         </div>
       ) : detailRecords.length === 0 ? (
-        <div className={cardClass}>
+        <div className={`${cardClass} space-y-2`}>
+          {mobileRecordsHeading}
           <EmptyState title="まだ記録がありません">
             {detailFolder
               ? '店と値段、内容量を記録すると、単価の移り変わりと店による差が分かります。'
@@ -1295,24 +1344,24 @@ export function FoldersPage({
           <div
             className={`${cardClass} flex min-h-0 flex-col split:col-start-2 split:row-start-2 split:max-h-full split:self-start`}
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="font-bold">
-                記録
-                <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
-                  {storeItem && `${folderNames.get(storeItem.folderId) ?? ''} `}
-                  {listedRecords.length}件
-                </span>
-              </h3>
-              {storeItem && (
-                <button
-                  type="button"
-                  onClick={() => setStoreItemKey(null)}
-                  className="rounded-sm text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
-                >
-                  すべて表示
-                </button>
-              )}
-            </div>
+            {mobileRecordsHeading}
+            {isLargeScreen && (
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-bold">
+                  記録
+                  {recordCountText}
+                </h3>
+                {storeItem && (
+                  <button
+                    type="button"
+                    onClick={() => setStoreItemKey(null)}
+                    className="rounded-sm text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
+                  >
+                    すべて表示
+                  </button>
+                )}
+              </div>
+            )}
             <ul
               ref={recordListRef}
               className="mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] lg:-mx-2 rm-scrollbar-stable split:-mr-4 split:overflow-y-auto"

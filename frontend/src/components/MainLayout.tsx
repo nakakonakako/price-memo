@@ -110,7 +110,7 @@ function AccountMenu({
         <CircleUser aria-hidden="true" className="h-6 w-6" />
       </button>
       {isOpen && (
-        <div className="rm-pop absolute right-0 top-12 z-50 w-64 rounded-[var(--rm-radius-panel)] border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] p-2 shadow-[var(--rm-shadow-popover)]">
+        <div className="rm-pop absolute right-0 top-11 z-50 w-64 rounded-[var(--rm-radius-panel)] border border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] p-2 shadow-[var(--rm-shadow-popover)]">
           {!isDemo && (
             <p className="truncate px-2 py-2 text-sm text-[var(--rm-text-secondary)]">
               {userLabel}
@@ -250,7 +250,7 @@ export function MainLayout({
       </aside>
 
       {/* スマホ: 上は細いヘッダー、画面の切り替えは下部のタブバー */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] pl-4 pr-2 lg:hidden">
+      <header className="sticky top-0 z-40 flex h-12 items-center justify-between border-b border-[var(--rm-border-subtle)] bg-[var(--rm-surface)] pl-4 pr-2 lg:hidden">
         <h1>
           <Brand />
         </h1>
@@ -258,13 +258,13 @@ export function MainLayout({
       </header>
 
       {isDemo && (
-        <p className="bg-[var(--rm-primary-subtle)] px-4 py-1.5 text-center text-sm text-[var(--rm-text-primary)] lg:hidden">
+        <p className="bg-[var(--rm-primary-subtle)] px-4 py-0.5 text-center text-xs text-[var(--rm-text-primary)] lg:hidden">
           {DEMO_NOTICE}
         </p>
       )}
 
       {/* PCの右の余白は、常に空けてあるスクロールバーの場所と合わせて左と同じになる */}
-      <main className="rm-scrollbar-stable min-w-0 flex-1 px-3 pt-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 lg:h-dvh lg:overflow-y-auto lg:py-6 lg:pl-8 lg:pr-5">
+      <main className="rm-scrollbar-stable min-w-0 flex-1 px-2 pt-2 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 lg:h-dvh lg:overflow-y-auto lg:py-6 lg:pl-8 lg:pr-5">
         <div className="mx-auto w-full max-w-screen-2xl">{children}</div>
       </main>
 
