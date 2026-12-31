@@ -69,8 +69,8 @@ export async function createRecord(
   const user = await requireCurrentUser()
 
   const store = await ensureStore(input.store_name)
-  if (!(input.price >= 0)) throw new Error('価格は 0 以上にしてください')
-  if (!(input.amount > 0)) throw new Error('数量は 0 より大きくしてください')
+  if (!(input.price >= 0)) throw new Error('値段は0以上の数で入力してください')
+  if (!(input.amount > 0)) throw new Error('内容量は0より大きい数で入力してください')
 
   const { data: maxRow } = await supabase
     .from('price_records')
@@ -109,8 +109,8 @@ export async function updateRecord(
   input: Omit<PriceRecordInput, 'folder_id'> & { folder_id?: string },
 ): Promise<PriceRecord> {
   const store = await ensureStore(input.store_name)
-  if (!(input.price >= 0)) throw new Error('価格は 0 以上にしてください')
-  if (!(input.amount > 0)) throw new Error('数量は 0 より大きくしてください')
+  if (!(input.price >= 0)) throw new Error('値段は0以上の数で入力してください')
+  if (!(input.amount > 0)) throw new Error('内容量は0より大きい数で入力してください')
 
   const payload: Record<string, unknown> = {
     recorded_at: input.recorded_at,

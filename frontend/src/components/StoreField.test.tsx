@@ -90,14 +90,14 @@ describe('StoreField BL-11 store candidates', () => {
     expect(screen.getByRole('button', { name: '店A' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'セブンイレブン' })).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: /を店に登録/ }),
+      screen.queryByRole('button', { name: /を店に追加/ }),
     ).toBeNull()
 
     fireEvent.change(input, { target: { value: 'せぶん' } })
     expect(screen.getByRole('button', { name: 'セブンイレブン' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '店A' })).toBeNull()
     expect(
-      screen.queryByRole('button', { name: /を店に登録/ }),
+      screen.queryByRole('button', { name: /を店に追加/ }),
     ).toBeNull()
   })
 
@@ -111,12 +111,12 @@ describe('StoreField BL-11 store candidates', () => {
       />,
     )
 
-    openDropdown(screen.getByPlaceholderText('店名で検索'))
+    openDropdown(screen.getByPlaceholderText('店名を入力'))
     expect(
-      screen.getByText('この品目の記録にある店がありません。'),
+      screen.getByText('記録のある店がありません。'),
     ).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: /を店に登録/ }),
+      screen.queryByRole('button', { name: /を店に追加/ }),
     ).toBeNull()
   })
 
@@ -128,7 +128,7 @@ describe('StoreField BL-11 store candidates', () => {
       expect(getStoresCached).toHaveBeenCalled()
     })
 
-    const input = screen.getByPlaceholderText('店名で検索')
+    const input = screen.getByPlaceholderText('店名を入力')
     openDropdown(input)
 
     await waitFor(() => {
@@ -138,7 +138,7 @@ describe('StoreField BL-11 store candidates', () => {
 
     fireEvent.change(input, { target: { value: '新規店' } })
     expect(
-      screen.getByRole('button', { name: '「新規店」を店に登録' }),
+      screen.getByRole('button', { name: '「新規店」を店に追加' }),
     ).toBeTruthy()
   })
 })

@@ -60,7 +60,7 @@ export function FolderNameFields({
                   type="button"
                   onClick={() => onReadingChange('')}
                   disabled={disabled}
-                  aria-label="読み仮名をクリア"
+                  aria-label="読み仮名を消す"
                   className="absolute right-0.5 top-1/2 inline-flex h-7 w-7 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-[var(--rm-text-secondary)] hover:bg-[var(--rm-surface-muted)] disabled:opacity-50"
                 >
                   <X aria-hidden="true" className="h-3.5 w-3.5" />

@@ -658,7 +658,7 @@ export function ShoppingMemoPage({
         setError(
           toUserMessage(
             err,
-            '価格記録の取得に失敗しました。メモへの追加は完了しています。',
+            'メモに追加しましたが、記録の読み込みに失敗しました。',
           ),
         )
         return item
@@ -749,7 +749,7 @@ export function ShoppingMemoPage({
         setRecords((prev) => prev.filter((r) => r.folder_id !== folderId))
         void load({ silent: true, preserveError: true })
       }
-      setError(toUserMessage(err, 'メモからの削除に失敗しました。'))
+      setError(toUserMessage(err, 'メモから外せませんでした。'))
     } finally {
       setMutating(false)
     }
@@ -931,7 +931,7 @@ export function ShoppingMemoPage({
               />
             ) : allFolders.length > 0 && foldersForPick.length === 0 ? (
               <p className="text-center text-sm text-[var(--rm-text-muted)]">
-                追加できる品目はありません
+                フォルダの品目は、すべてメモに入っています
               </p>
             ) : newName.trim() ? (
               foldersForPick.length > 0 ? (
@@ -941,7 +941,7 @@ export function ShoppingMemoPage({
               ) : null
             ) : (
               <p className="text-sm text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
-                登録済みの品目は、入力すると候補に出ます。
+                フォルダにある品目は、入力すると候補に出ます。
               </p>
             )}
           </div>

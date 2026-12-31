@@ -643,7 +643,7 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('すべての店と比較')).toBeTruthy()
+      expect(screen.getByPlaceholderText('店で絞り込む')).toBeTruthy()
     })
     expect(reorderMemoItems).not.toHaveBeenCalled()
   })
@@ -688,11 +688,11 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('すべての店と比較')).toBeTruthy()
+      expect(screen.getByPlaceholderText('店で絞り込む')).toBeTruthy()
     })
 
     const compareInput = screen.getByPlaceholderText(
-      'すべての店と比較',
+      '店で絞り込む',
     ) as HTMLInputElement
     await act(async () => {
       fireEvent.change(compareInput, { target: { value: 'テスト店' } })
@@ -710,9 +710,9 @@ describe('ShoppingMemoPage mobile reorder', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('すべての店と比較')).toBeTruthy()
+      expect(screen.getByPlaceholderText('店で絞り込む')).toBeTruthy()
       expect(
-        (screen.getByPlaceholderText('すべての店と比較') as HTMLInputElement)
+        (screen.getByPlaceholderText('店で絞り込む') as HTMLInputElement)
           .value,
       ).toBe('テスト店')
     })
