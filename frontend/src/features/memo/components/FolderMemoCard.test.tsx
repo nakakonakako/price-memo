@@ -839,20 +839,20 @@ describe('FolderMemoCard list and detail side by side', () => {
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect((screen.getByLabelText('値段') as HTMLInputElement).value).toBe('250')
   })
-  it('shows only the differences in the detail and leaves the prices to the list', () => {
+  it('keeps the list to names and compares in the detail', () => {
     render(<Harness onSelect={vi.fn()} records={sampleRecords} />)
-    const detail = within(screen.getByLabelText('詳細'))
-    expect(detail.queryByText('平均')).toBeNull()
-    expect(screen.getByText('平均')).toBeTruthy()
+    expect(screen.getByTestId('draggable').textContent).toBe('牛乳')
+    const past = within(screen.getByRole('region', { name: 'これまでの単価' }))
+    expect(past.getByText('平均')).toBeTruthy()
+    expect(past.queryByText(/高い|安い|同じ/)).toBeNull()
 
     fireEvent.change(screen.getByLabelText('値段'), {
-      target: { value: '200' },
+      target: { value: '2000' },
     })
     fireEvent.change(screen.getByLabelText('内容量'), {
       target: { value: '100' },
     })
-    expect(detail.getByText('平均比')).toBeTruthy()
-    expect(screen.getByText('平均')).toBeTruthy()
+    expect(past.getAllByText(/円高い$/)).toHaveLength(3)
   })
 
   it('removes the memo from the list row without selecting it', () => {

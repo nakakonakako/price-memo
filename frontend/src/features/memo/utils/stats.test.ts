@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   comparisonDiffFontClass,
+  formatDiffInWords,
   formatComparisonDiffLabel,
   parseTrialPriceInput,
   trialDisplayValue,
@@ -92,5 +93,14 @@ describe('trialDisplayValue with parsed price', () => {
 
   it('does not treat empty input as zero yen', () => {
     expect(parseTrialPriceInput('')).toBeNull()
+  })
+})
+
+describe('formatDiffInWords', () => {
+  it('says how much higher or lower, and treats an invisible gap as the same', () => {
+    expect(formatDiffInWords(8.14)).toBe('8.1円高い')
+    expect(formatDiffInWords(-2.9)).toBe('2.9円安い')
+    expect(formatDiffInWords(0.04)).toBe('同じ')
+    expect(formatDiffInWords(-0.04)).toBe('同じ')
   })
 })

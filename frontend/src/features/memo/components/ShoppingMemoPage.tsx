@@ -831,9 +831,10 @@ export function ShoppingMemoPage({
   const page = (
     <div
       className={
+        // 幅と列はフォルダの詳細とそろえる
         showDetail
-          ? 'grid h-[calc(100dvh-3rem)] grid-cols-[minmax(0,1fr)_20rem] gap-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]'
-          : ''
+          ? 'mx-auto grid h-[calc(100dvh-3rem)] max-w-[70rem] grid-cols-[17rem_minmax(0,1fr)] gap-4 2xl:grid-cols-[21rem_minmax(0,1fr)]'
+          : 'mx-auto lg:max-w-[70rem]'
       }
     >
       <section
@@ -850,7 +851,7 @@ export function ShoppingMemoPage({
           <div className="space-y-2 rounded-[var(--rm-radius-card)] bg-[var(--rm-surface-muted)] p-3">
             <form
               onSubmit={(e) => void handleCreate(e)}
-              className="flex flex-col gap-2 sm:flex-row"
+              className={`flex flex-col gap-2 ${showDetail ? '' : 'sm:flex-row'}`}
             >
               <div className="flex min-w-0 flex-1 gap-2">
                 <input
