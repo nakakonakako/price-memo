@@ -29,7 +29,7 @@ export function CatalogNameDialog({ target, onClose, onSave }: Props) {
   const [error, setError] = useState<string | null>(null)
 
   const isFolder = target.kind === 'folder'
-  const noun = isFolder ? 'フォルダ' : '店'
+  const noun = isFolder ? '品目' : '店'
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -52,21 +52,16 @@ export function CatalogNameDialog({ target, onClose, onSave }: Props) {
     >
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
         {isFolder ? (
-          <>
-            <p className="text-sm text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
-              鶏むね、牛乳など、値段を比べたい品目ごとに作ります。読み仮名を付けると、ひらがなの検索と名前順に使われます。
-            </p>
-            <FolderNameFields
-              name={name}
-              reading={reading}
-              readingExpanded={readingExpanded}
-              disabled={busy}
-              onNameChange={setName}
-              onReadingChange={setReading}
-              onReadingExpandedChange={setReadingExpanded}
-              actions={null}
-            />
-          </>
+          <FolderNameFields
+            name={name}
+            reading={reading}
+            readingExpanded={readingExpanded}
+            disabled={busy}
+            onNameChange={setName}
+            onReadingChange={setReading}
+            onReadingExpandedChange={setReadingExpanded}
+            actions={null}
+          />
         ) : (
           <label className="block space-y-1">
             <span className="text-sm text-[var(--rm-text-secondary)]">
@@ -76,6 +71,7 @@ export function CatalogNameDialog({ target, onClose, onSave }: Props) {
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
+              placeholder="駅前スーパー"
               className="rm-field w-full px-3 py-2 text-sm"
               autoFocus
               disabled={busy}

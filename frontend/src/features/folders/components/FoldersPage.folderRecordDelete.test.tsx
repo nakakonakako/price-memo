@@ -446,7 +446,7 @@ describe('FoldersPage folder record delete', () => {
 
       expect(removeFolder).not.toHaveBeenCalled()
       expect(
-        screen.getByRole('alertdialog', { name: 'フォルダを削除しますか？' }),
+        screen.getByRole('alertdialog', { name: '品目を削除しますか？' }),
       ).toBeTruthy()
     })
   })

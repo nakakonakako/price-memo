@@ -7,14 +7,20 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ArrowLeft, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Modal } from '@/components/Modal'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorMessage } from '@/components/ui/ErrorMessage'
-import { IconButton } from '@/components/ui/IconButton'
 import { LoadError } from '@/components/ui/LoadError'
 import { LoadingMessage } from '@/components/ui/LoadingMessage'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -66,6 +72,11 @@ import { CatalogListRow } from './CatalogListRow'
 import { CatalogNameDialog, type CatalogNameTarget } from './CatalogNameDialog'
 import { CatalogRecordRow } from './CatalogRecordRow'
 import { folderSearchText, folderSortKey } from '../utils/folderName'
+import { PriceSummaryTable } from '@/features/trends/components/PriceSummaryTable'
+import {
+  priceBasisLabel,
+  summarizeByFolder,
+} from '@/features/trends/utils/aggregate'
 import { ScrollToTopButton } from '@/components/ScrollToTopButton'
 import type { FolderDetailRequest } from '../folderDetailRequest'
 
@@ -79,19 +90,25 @@ type CatalogView = 'folder' | 'store'
 type CatalogSort = 'added' | 'name'
 
 const VIEW_OPTIONS = [
-  { value: 'folder', label: '品目ごと' },
-  { value: 'store', label: '店ごと' },
+  { value: 'folder', label: '品目' },
+  { value: 'store', label: '店' },
 ] as const
 
-const SORT_OPTIONS = [
-  { value: 'added', label: '新しい順' },
-  { value: 'name', label: '名前順' },
-] as const
+const SORT_LABELS: Record<CatalogSort, string> = {
+  added: '新しい順',
+  name: '名前順',
+}
+
+const cardClass = 'rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-3 sm:p-4'
 
 const nameCollator = new Intl.Collator('ja', {
   numeric: true,
   sensitivity: 'base',
 })
+
+function storeItemKeyOf(item: { folderId: string; unit: string }) {
+  return JSON.stringify([item.folderId, item.unit])
+}
 
 function sortRecordsByDateDesc(rows: PriceRecord[]) {
   return [...rows].sort((a, b) => {
@@ -162,6 +179,11 @@ export function FoldersPage({
     string | null
   >(null)
   const [deleteConfirmStoreBusy, setDeleteConfirmStoreBusy] = useState(false)
+  /** グラフの点と記録の行で共有する選択 */
+  const [focusedRecordId, setFocusedRecordId] = useState<string | null>(null)
+  const recordListRef = useRef<HTMLUListElement>(null)
+  /** 店の詳細で、記録を1品目に絞るときのキー（品目と単位） */
+  const [storeItemKey, setStoreItemKey] = useState<string | null>(null)
   const [allRecords, setAllRecords] = useState<PriceRecord[]>([])
   const [allRecordsLoaded, setAllRecordsLoaded] = useState(false)
   const [allRecordsLoading, setAllRecordsLoading] = useState(true)
@@ -574,6 +596,7 @@ export function FoldersPage({
   const openStoreDetail = (storeId: string) => {
     setOpenFolderId(null)
     setOpenStoreId(storeId)
+    setStoreItemKey(null)
     setRecordsError(null)
     setCatalogView('store')
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
@@ -795,6 +818,63 @@ export function FoldersPage({
     [folders],
   )
 
+  const storeItems = useMemo(
+    () =>
+      detailStore && detailRecords ? summarizeByFolder(detailRecords) : [],
+    [detailRecords, detailStore],
+  )
+  const storeItem =
+    storeItems.find((item) => storeItemKeyOf(item) === storeItemKey) ?? null
+  const listedRecords = storeItem
+    ? detailRecords?.filter(
+        (r) => r.folder_id === storeItem.folderId && r.unit === storeItem.unit,
+      )
+    : detailRecords
+
+  /** グラフで選んだ記録が一覧の外にあるときは、一覧だけを動かして見せる */
+  const focusRecordFromChart = useCallback((recordId: string | null) => {
+    setFocusedRecordId(recordId)
+    const list = recordListRef.current
+    if (!list || recordId == null || list.scrollHeight <= list.clientHeight) {
+      return
+    }
+    const row = list.querySelector(`[data-record-id="${CSS.escape(recordId)}"]`)
+    if (!row) return
+    const listRect = list.getBoundingClientRect()
+    const rowRect = row.getBoundingClientRect()
+    if (rowRect.top >= listRect.top && rowRect.bottom <= listRect.bottom) return
+    list.scrollTo({
+      top:
+        list.scrollTop +
+        (rowRect.top - listRect.top) -
+        (listRect.height - rowRect.height) / 2,
+      behavior: 'smooth',
+    })
+  }, [])
+
+  const chartSelection = useMemo(
+    () => ({ recordId: focusedRecordId, onChange: focusRecordFromChart }),
+    [focusRecordFromChart, focusedRecordId],
+  )
+
+  const openRename = () => {
+    if (detailFolder) {
+      setNameTarget({
+        kind: 'folder',
+        id: detailFolder.id,
+        name: detailFolder.name,
+        reading: detailFolder.reading ?? '',
+      })
+    } else if (detailStore) {
+      setNameTarget({
+        kind: 'store',
+        id: detailStore.id,
+        name: detailStore.name,
+        reading: '',
+      })
+    }
+  }
+
   const openAddRecord = () => {
     if (detailFolder) {
       setAddRecordInitial(null)
@@ -805,7 +885,7 @@ export function FoldersPage({
     }
   }
 
-  const noun = isFolderView ? 'フォルダ' : '店'
+  const noun = isFolderView ? '品目' : '店'
   const listError = isFolderView ? error : storesError
   const listLoading = isFolderView ? isLoading : storesLoading
   const listLength = isFolderView ? folders.length : stores.length
@@ -851,7 +931,7 @@ export function FoldersPage({
           setRecordsError(null)
         }}
       />
-      <div className="flex gap-2 lg:flex-col">
+      <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden="true"
@@ -870,14 +950,18 @@ export function FoldersPage({
             className="rm-field w-full py-2 pl-8 pr-2 text-sm"
           />
         </div>
-        <SegmentedControl
-          label="並び順"
-          options={SORT_OPTIONS}
-          value={catalogSort}
-          onChange={setCatalogSort}
-          size="sm"
-          className="shrink-0 lg:self-end"
-        />
+        <button
+          type="button"
+          aria-label={`並び順: ${SORT_LABELS[catalogSort]}`}
+          title="押すたびに、新しい順と名前順が切り替わります"
+          onClick={() =>
+            setCatalogSort((sort) => (sort === 'added' ? 'name' : 'added'))
+          }
+          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 text-sm font-bold text-[var(--rm-text-secondary)] transition-colors hover:bg-[var(--rm-surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
+        >
+          <ArrowUpDown aria-hidden="true" className="h-4 w-4" />
+          {SORT_LABELS[catalogSort]}
+        </button>
       </div>
 
       {listError && listLength > 0 && <ErrorMessage>{listError}</ErrorMessage>}
@@ -894,8 +978,8 @@ export function FoldersPage({
         />
       ) : listLength === 0 ? (
         isFolderView ? (
-          <EmptyState title="まだフォルダがありません">
-            牛乳、鶏むねなど、値段を比べたい品目ごとにフォルダを作ると、店や日付ごとの値段を記録できます。
+          <EmptyState title="まだ品目がありません">
+            値段を比べたい品目を追加すると、いつ、どの店で、いくらだったかを記録できます。
           </EmptyState>
         ) : (
           <EmptyState title="まだ店がありません">
@@ -955,103 +1039,144 @@ export function FoldersPage({
     </section>
   )
 
+  const editButtons = (
+    <div className="flex items-center gap-2">
+      <Button variant="secondary" onClick={openRename} className="max-lg:px-3">
+        <Pencil aria-hidden="true" className="h-4 w-4 max-lg:hidden" />
+        名前変更
+      </Button>
+      <Button
+        variant="danger"
+        aria-label={`${noun}を削除`}
+        className="border border-[var(--rm-danger-border)] py-2"
+        onClick={() => {
+          if (detailFolder) setDeleteConfirmFolderId(detailFolder.id)
+          else if (detailStore) setDeleteConfirmStoreId(detailStore.id)
+        }}
+      >
+        <Trash2 aria-hidden="true" className="h-4 w-4 max-lg:hidden" />
+        削除
+      </Button>
+    </div>
+  )
+
   const detailSection = detailName != null && (
     <section
       aria-label={`${detailName}の記録`}
-      className="rm-card rm-scrollbar-stable min-h-0 rounded-[var(--rm-radius-panel)] min-w-0 space-y-4 p-3 sm:p-4 lg:overflow-y-auto lg:p-5"
+      className="flex min-h-0 min-w-0 flex-col gap-4 lg:overflow-y-auto split:overflow-visible"
     >
-      {!isLargeScreen && (
-        <Button variant="secondary" onClick={closeCatalogDetail}>
-          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-          一覧へ戻る
-        </Button>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center">
+      <div className={`${cardClass} shrink-0 space-y-3`}>
+        {!isLargeScreen && (
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="secondary"
+              onClick={closeCatalogDetail}
+              className="max-lg:px-3"
+            >
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              一覧へ戻る
+            </Button>
+            {editButtons}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">
             {detailName}
           </h2>
-          <IconButton
-            Icon={Pencil}
-            label="名前変更"
-            onClick={() => {
-              if (detailFolder) {
-                setNameTarget({
-                  kind: 'folder',
-                  id: detailFolder.id,
-                  name: detailFolder.name,
-                  reading: detailFolder.reading ?? '',
-                })
-              } else if (detailStore) {
-                setNameTarget({
-                  kind: 'store',
-                  id: detailStore.id,
-                  name: detailStore.name,
-                  reading: '',
-                })
-              }
-            }}
-          />
-          <IconButton
-            Icon={Trash2}
-            label={`${noun}を削除`}
-            tone="danger"
-            onClick={() => {
-              if (detailFolder) setDeleteConfirmFolderId(detailFolder.id)
-              else if (detailStore) setDeleteConfirmStoreId(detailStore.id)
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {isLargeScreen && editButtons}
+            <Button onClick={openAddRecord}>
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              記録を追加
+            </Button>
+          </div>
+        </div>
+        {!isLargeScreen && listError && (
+          <ErrorMessage>{listError}</ErrorMessage>
+        )}
+        {recordsError && <ErrorMessage>{recordsError}</ErrorMessage>}
+      </div>
+
+      {detailLoadFailed ? (
+        <div className={cardClass}>
+          <LoadError
+            onRetry={() => {
+              if (detailFolder) void loadFolderRecords(detailFolder.id)
+              else void refreshAllRecords()
             }}
           />
         </div>
-        <Button onClick={openAddRecord}>
-          <Plus aria-hidden="true" className="h-4 w-4" />
-          記録を追加
-        </Button>
-      </div>
-
-      {!isLargeScreen && listError && <ErrorMessage>{listError}</ErrorMessage>}
-      {recordsError && <ErrorMessage>{recordsError}</ErrorMessage>}
-
-      {detailLoadFailed ? (
-        <LoadError
-          onRetry={() => {
-            if (detailFolder) void loadFolderRecords(detailFolder.id)
-            else void refreshAllRecords()
-          }}
-        />
-      ) : detailRecords === undefined ? (
-        <LoadingMessage>中身を読み込み中...</LoadingMessage>
+      ) : detailRecords === undefined || listedRecords === undefined ? (
+        <div className={cardClass}>
+          <LoadingMessage>記録を読み込み中...</LoadingMessage>
+        </div>
       ) : detailRecords.length === 0 ? (
-        <EmptyState title="まだ記録がありません">
-          {detailFolder
-            ? '店と値段、内容量を記録すると、単価の移り変わりと店ごとの差が分かります。'
-            : 'この店で買った品目の値段を記録すると、ここに並びます。'}
-        </EmptyState>
+        <div className={cardClass}>
+          <EmptyState title="まだ記録がありません">
+            {detailFolder
+              ? '店と値段、内容量を記録すると、単価の移り変わりと店による差が分かります。'
+              : 'この店で買った品目の値段を記録すると、ここに並びます。'}
+          </EmptyState>
+        </div>
       ) : (
-        <div
-          className={
-            detailFolder
-              ? 'grid gap-6 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]'
-              : ''
-          }
-        >
-          {isLargeScreen && detailFolder && (
-            <div className="min-w-0">
-              <Suspense fallback={<LoadingMessage />}>
-                <FolderTrendPanel
-                  folderId={detailFolder.id}
-                  records={detailRecords}
-                  compact
+        // 広い画面では左右を別々にスクロールし、グラフを見ながら記録を追えるようにする
+        <div className="grid gap-4 split:min-h-0 split:flex-1 split:grid-cols-2 split:grid-rows-[minmax(0,1fr)]">
+          {isLargeScreen && (
+            <div className="min-h-0 min-w-0 split:overflow-y-auto">
+              {detailFolder ? (
+                <Suspense fallback={<LoadingMessage />}>
+                  <FolderTrendPanel
+                    folderId={detailFolder.id}
+                    records={detailRecords}
+                    selection={chartSelection}
+                    compact
+                  />
+                </Suspense>
+              ) : (
+                <PriceSummaryTable
+                  title="品目別の単価"
+                  nameLabel="品目"
+                  hint="品目を選ぶと記録を絞り込みます"
+                  rows={storeItems.map((item) => ({
+                    key: storeItemKeyOf(item),
+                    name: folderNames.get(item.folderId) ?? '—',
+                    unitText: priceBasisLabel(item.unit, item.basis),
+                    count: item.count,
+                    avg: item.avg,
+                    min: item.min,
+                  }))}
+                  selectedKey={storeItem ? storeItemKey : null}
+                  onSelect={setStoreItemKey}
                 />
-              </Suspense>
+              )}
             </div>
           )}
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[var(--rm-text-secondary)]">
-              記録
-              <span className="ml-2 font-normal">{detailRecords.length}件</span>
-            </h3>
-            <ul className="mt-1 divide-y divide-[var(--rm-border-subtle)] border-y border-[var(--rm-border-subtle)]">
-              {detailRecords.map((record) => (
+          <div
+            className={`${cardClass} flex min-h-0 flex-col split:max-h-full split:self-start`}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-bold">
+                記録
+                <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
+                  {storeItem && `${folderNames.get(storeItem.folderId) ?? ''} `}
+                  {listedRecords.length}件
+                </span>
+              </h3>
+              {storeItem && (
+                <button
+                  type="button"
+                  onClick={() => setStoreItemKey(null)}
+                  className="rounded-sm text-sm text-[var(--rm-primary)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--rm-focus)]"
+                >
+                  すべて表示
+                </button>
+              )}
+            </div>
+            <ul
+              ref={recordListRef}
+              className="mt-2 min-h-0 divide-y divide-[var(--rm-border-subtle)] border-t border-[var(--rm-border-subtle)] lg:-mx-2 split:overflow-y-auto"
+            >
+              {listedRecords.map((record) => (
                 <CatalogRecordRow
                   key={record.id}
                   record={record}
@@ -1059,6 +1184,16 @@ export function FoldersPage({
                     detailFolder
                       ? record.store_name
                       : (folderNames.get(record.folder_id) ?? '—')
+                  }
+                  focused={
+                    isLargeScreen &&
+                    detailFolder != null &&
+                    record.id === focusedRecordId
+                  }
+                  onHover={
+                    isLargeScreen && detailFolder
+                      ? () => setFocusedRecordId(record.id)
+                      : undefined
                   }
                   onCopy={() => handleCopyRecord(record)}
                   onEdit={() => setEditingRecord(record)}
@@ -1085,9 +1220,9 @@ export function FoldersPage({
       <div
         className={
           isLargeScreen
-            ? `grid h-[calc(100dvh-3rem)] gap-5 ${
+            ? `grid h-[calc(100dvh-3rem)] gap-4 ${
                 showDetail
-                  ? 'grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]'
+                  ? 'grid-cols-[17rem_minmax(0,1fr)] 2xl:grid-cols-[21rem_minmax(0,1fr)]'
                   : 'grid-cols-1'
               }`
             : ''
@@ -1278,7 +1413,7 @@ export function FoldersPage({
 
       <ConfirmDialog
         isOpen={deleteConfirmFolder != null}
-        title="フォルダを削除しますか？"
+        title="品目を削除しますか？"
         message={
           deleteConfirmFolder && (
             <p className="[overflow-wrap:anywhere]">

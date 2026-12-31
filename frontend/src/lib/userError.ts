@@ -46,7 +46,7 @@ export function toUserMessage(
       return '同じ名前の店がすでにあります。別の名前にしてください。'
     }
     if (/price_folders|user_id_name|folders.*name/i.test(blob)) {
-      return '同じ名前のフォルダがすでにあります。別の名前にするか、既存のフォルダを選んでください。'
+      return '同じ名前の品目がすでにあります。別の名前にするか、登録済みの品目を選んでください。'
     }
     return 'すでに同じ内容が登録されています。'
   }

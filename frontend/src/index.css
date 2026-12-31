@@ -2,6 +2,11 @@
 @import '@fontsource/biz-udpgothic/400.css';
 @import '@fontsource/biz-udpgothic/700.css';
 
+/* フォルダの詳細で、グラフと記録を横に並べられる幅 */
+@theme {
+  --breakpoint-split: 87.5rem;
+}
+
 html {
   scrollbar-gutter: stable;
 }
