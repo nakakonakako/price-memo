@@ -58,7 +58,7 @@ const SECTION_CLASS = {
 const CHART_CLASS = {
   stack: 'h-60',
   folder: 'h-80 split:h-auto split:min-h-0 split:flex-1',
-  memo: 'min-h-52 flex-1',
+  memo: 'min-h-40 flex-1',
 }
 
 /** 記録の一覧が横に並ぶ幅では、選んだ記録は一覧の枠だけで示す */

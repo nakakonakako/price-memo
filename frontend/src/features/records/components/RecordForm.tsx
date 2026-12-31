@@ -42,7 +42,10 @@ type Props = {
   fixedStoreName?: string
   /** Inline folder search/create for store-origin record create. */
   folderPicker?: FolderPickerProps
+  /** この品目で使われている単位。多い順 */
   preferredUnits?: PriceUnit[]
+  /** 単位を選ぶまでは、一番使われている単位にしておく */
+  autoUnit?: boolean
   busy?: boolean
   submitLabel?: string
   mode?: 'create' | 'edit'
@@ -107,6 +110,7 @@ export function RecordForm({
   fixedStoreName,
   folderPicker,
   preferredUnits = [],
+  autoUnit = false,
   busy,
   submitLabel,
   mode = 'create',
@@ -128,6 +132,9 @@ export function RecordForm({
   const [form, setForm] = useState<RecordFormState>(
     () => initial ?? emptyRecordForm(),
   )
+  const [unitChosen, setUnitChosen] = useState(false)
+  const unit =
+    autoUnit && !unitChosen ? (preferredUnits[0] ?? form.unit) : form.unit
   const [formError, setFormError] = useState<string | null>(null)
   const [errors, setErrors] = useState<RecordFormErrors>({})
 
@@ -160,15 +167,18 @@ export function RecordForm({
     previewAmount > 0
 
   const previewPerHundred = showPreview
-    ? perHundredPrice(previewPrice, previewAmount, form.unit)
+    ? perHundredPrice(previewPrice, previewAmount, unit)
     : null
 
   const fieldClass = 'w-full rm-field px-3 py-2 text-sm'
 
   const amountUnitFields = (
     <UnitField
-      value={form.unit}
-      onChange={(unit) => change({ unit })}
+      value={unit}
+      onChange={(next) => {
+        setUnitChosen(true)
+        change({ unit: next })
+      }}
       preferredUnits={preferredUnits}
       disabled={busy}
       className={fieldClass}
@@ -222,8 +232,8 @@ export function RecordForm({
     e.preventDefault()
     const formElement = e.currentTarget
     const formForSubmit = storeFixed
-      ? { ...form, store_name: fixedStoreName }
-      : form
+      ? { ...form, unit, store_name: fixedStoreName }
+      : { ...form, unit }
     const nextErrors = validateRecordForm(formForSubmit)
     if (folderPicker != null && !resolvedFolderId) {
       nextErrors.folder = '品目を選んでください'
@@ -354,8 +364,8 @@ export function RecordForm({
             単価{' '}
             <span className="font-bold text-[var(--rm-text-primary)]">
               {previewPerHundred != null
-                ? `${formatYen(previewPerHundred, 1)} / 100${unitLabel(form.unit)}`
-                : `${formatYen(unitPrice(previewPrice, previewAmount) ?? 0, 2)} / ${unitLabel(form.unit)}`}
+                ? `${formatYen(previewPerHundred, 1)} / 100${unitLabel(unit)}`
+                : `${formatYen(unitPrice(previewPrice, previewAmount) ?? 0, 2)} / ${unitLabel(unit)}`}
             </span>
           </p>
         )}

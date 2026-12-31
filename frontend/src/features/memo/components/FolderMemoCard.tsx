@@ -34,6 +34,7 @@ import {
   formatYen,
   todayISODate,
   unitLabel,
+  unitsByUse,
 } from '@/features/records/utils/unitPrice'
 import { scrollToRecord } from '@/lib/scrollToRecord'
 import { toUserMessage } from '@/lib/userError'
@@ -50,7 +51,6 @@ import {
   recordsForStoreScope,
   trialDisplayValue,
   uniqueStoreNamesInRecords,
-  unitsInRecords,
   type FolderStats,
 } from '../utils/stats'
 
@@ -165,15 +165,15 @@ export function FolderMemoCard({
     () => computeAllFolderStats(statsRecords),
     [statsRecords],
   )
-  const preferredUnits = useMemo(() => unitsInRecords(records), [records])
+  const preferredUnits = useMemo(() => unitsByUse(records), [records])
   const unit = unitChoice ?? preferredUnits[0] ?? 'g'
   const activeStats: FolderStats | null = useMemo(() => {
     if (allStats.length === 0) return null
     if (statsUnit) {
       return allStats.find((s) => s.unit === statsUnit) ?? null
     }
-    return allStats[0]
-  }, [allStats, statsUnit])
+    return allStats.find((s) => s.unit === unit) ?? allStats[0]
+  }, [allStats, statsUnit, unit])
 
   const isOpen = isSplit ? selected : open || forceOpen
 
@@ -202,6 +202,10 @@ export function FolderMemoCard({
     trialValue != null
 
   const fieldClass = 'rm-field w-full px-2.5 py-2 text-sm'
+  // PCの比較欄は、店頭の値段を打ち込むところを大きく見せる
+  const trialInputSize = isSplit
+    ? 'py-2 text-base font-bold xl:py-2.5 xl:text-xl'
+    : 'py-2 text-sm'
 
   const setTrialUnit = (next: PriceUnit) => {
     setUnitChoice(next)
@@ -391,7 +395,7 @@ export function FolderMemoCard({
               min={0}
               step={1}
               aria-label="値段"
-              className="rm-field w-full py-2 pl-7 pr-2.5 text-sm"
+              className={`rm-field w-full pl-7 pr-2.5 ${trialInputSize}`}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               placeholder="398"
@@ -418,12 +422,12 @@ export function FolderMemoCard({
                   min={0}
                   step="any"
                   aria-label="内容量"
-                  className="min-w-0 flex-1 border-0 bg-transparent px-2 py-2 text-sm outline-none"
+                  className={`min-w-0 flex-1 border-0 bg-transparent px-2 outline-none ${trialInputSize}`}
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder="250"
                 />
-                <div className="w-16 shrink-0 border-l border-[var(--rm-border-subtle)] bg-[var(--rm-surface-subtle)] [&_select]:border-0 [&_select]:bg-transparent [&_select]:py-2 [&_select]:text-sm">
+                <div className="w-16 shrink-0 border-l border-[var(--rm-border-subtle)] bg-[var(--rm-surface-subtle)] [&_select]:h-full [&_select]:border-0 [&_select]:bg-transparent [&_select]:py-2 [&_select]:text-sm">
                   {select}
                 </div>
               </div>
@@ -433,21 +437,28 @@ export function FolderMemoCard({
         </UnitField>
       </div>
 
-      {trialValue == null ? (
-        <p className="text-sm text-[var(--rm-text-muted)] [word-break:auto-phrase]">
-          {activeStats
-            ? '値段と内容量を入れると、平均・最安・直近との差が出ます。'
-            : '値段と内容量を入れると記録できます。次からは前の値段と比べられます。'}
-        </p>
-      ) : (
-        <p className="text-sm text-[var(--rm-text-secondary)]">
-          この商品の単価{' '}
-          <span className="rm-amount font-bold text-[var(--rm-text-primary)]">
-            {formatYen(trialValue, 1)}
-          </span>{' '}
-          {valueLabelFor(unit, trialBasis)}
-        </p>
-      )}
+      {/* 結果が出ても下のボタンが動かないよう、PCでは高さをそろえる */}
+      <div className={isSplit ? 'flex min-h-9 items-center' : ''}>
+        {trialValue == null ? (
+          <p className="text-sm text-[var(--rm-text-muted)] [word-break:auto-phrase]">
+            {activeStats
+              ? '値段と内容量を入れると、平均・最安・直近との差が出ます。'
+              : '値段と内容量を入れると記録できます。次からは前の値段と比べられます。'}
+          </p>
+        ) : (
+          <p className="text-sm text-[var(--rm-text-secondary)]">
+            この商品の単価{' '}
+            <span
+              className={`rm-amount font-bold text-[var(--rm-text-primary)] ${
+                isSplit ? 'mx-1 text-xl xl:text-2xl' : ''
+              }`}
+            >
+              {formatYen(trialValue, 1)}
+            </span>{' '}
+            {valueLabelFor(unit, trialBasis)}
+          </p>
+        )}
+      </div>
 
       {!recordSectionOpen ? (
         <Button
@@ -733,10 +744,10 @@ export function FolderMemoCard({
         selected &&
         detailContainer != null &&
         createPortal(
-          <div className="grid gap-4 2xl:h-full 2xl:grid-cols-2 2xl:grid-rows-[auto_minmax(16rem,1fr)]">
-            <div className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:p-5">
+          <div className="grid gap-4 2xl:h-full 2xl:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] 2xl:grid-rows-[1fr_16rem]">
+            <div className="rm-card min-w-0 space-y-4 rounded-[var(--rm-radius-panel)] p-4 xl:space-y-5 xl:p-5">
               <div className="flex flex-wrap items-start gap-2">
-                <h2 className="min-w-0 pt-1 text-lg font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
+                <h2 className="min-w-0 pt-1 text-lg xl:text-xl font-bold text-[var(--rm-text-primary)] [overflow-wrap:anywhere]">
                   {displayName}
                 </h2>
                 {actions}
@@ -746,6 +757,7 @@ export function FolderMemoCard({
                   activeStats={activeStats}
                   showStatDiffs={showStatDiffs}
                   trialValue={trialValue}
+                  large
                 />
               )}
               {unitToggle}
@@ -894,15 +906,20 @@ function MemoStatsGrid({
   showStatDiffs,
   trialValue,
   desktop = false,
+  large = false,
 }: {
   activeStats: FolderStats
   showStatDiffs: boolean
   trialValue: number | null
   desktop?: boolean
+  /** PCの比較欄。いちばん見たい数字なので大きく出す */
+  large?: boolean
 }) {
   const gridClass = desktop
     ? 'grid w-36 shrink-0 grid-cols-2 gap-x-2 text-right xl:w-60 xl:grid-cols-3'
-    : MOBILE_MEMO_STATS_GRID_CLASS
+    : large
+      ? 'grid grid-cols-3 gap-2'
+      : MOBILE_MEMO_STATS_GRID_CLASS
   return (
     <div className={desktop ? 'shrink-0' : 'min-w-0 text-center'}>
       <div className={gridClass}>
@@ -910,6 +927,7 @@ function MemoStatsGrid({
           label="平均"
           value={activeStats.avg}
           desktop={desktop}
+          large={large}
           className={desktop ? 'hidden xl:block' : ''}
           trialDiff={
             showStatDiffs && trialValue != null
@@ -922,6 +940,7 @@ function MemoStatsGrid({
           value={activeStats.min}
           highlightMin={!showStatDiffs}
           desktop={desktop}
+          large={large}
           trialDiff={
             showStatDiffs && trialValue != null
               ? diffVs(trialValue, activeStats.min)
@@ -932,6 +951,7 @@ function MemoStatsGrid({
           label="直近"
           value={activeStats.latest}
           desktop={desktop}
+          large={large}
           trialDiff={
             showStatDiffs && trialValue != null
               ? diffVs(trialValue, activeStats.latest)
@@ -949,6 +969,7 @@ function StatCell({
   highlightMin,
   trialDiff,
   desktop = false,
+  large = false,
   className = '',
 }: {
   label: string
@@ -956,6 +977,7 @@ function StatCell({
   highlightMin?: boolean
   trialDiff?: number
   desktop?: boolean
+  large?: boolean
   className?: string
 }) {
   const comparing = trialDiff != null
@@ -971,18 +993,24 @@ function StatCell({
       : 'font-bold text-[var(--rm-warning)]'
 
   const statMainClass = `font-bold tabular-nums leading-tight ${
-    desktop ? 'text-base' : 'text-lg'
+    large ? 'text-xl xl:text-3xl' : desktop ? 'text-base' : 'text-lg'
   } ${highlightMin ? 'text-[var(--rm-success)]' : 'text-[var(--rm-text-primary)]'}`
 
   return (
-    <div className={`min-w-0 px-0.5 ${className}`}>
+    <div
+      className={`min-w-0 ${
+        large
+          ? 'flex min-h-20 flex-col justify-center gap-0.5 rounded-md bg-[var(--rm-surface-subtle)] px-1 py-2 xl:min-h-24'
+          : 'px-0.5'
+      } ${className}`}
+    >
       <p className="truncate text-xs text-[var(--rm-text-muted)]">
         {displayLabel}
       </p>
       {comparing && diffLabel ? (
         <>
           <p
-            className={`${diffColorClass} ${comparisonDiffFontClass(diffLabel, desktop)}`}
+            className={`${diffColorClass} ${comparisonDiffFontClass(diffLabel, desktop, large)}`}
           >
             {diffLabel}
           </p>

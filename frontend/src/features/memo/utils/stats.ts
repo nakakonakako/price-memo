@@ -4,8 +4,12 @@ import {
   supportsPerHundred,
   unitLabel,
   unitPrice,
+  unitsByUse,
 } from '@/features/records/utils/unitPrice'
-import { toTrendPoints, type PriceBasis } from '@/features/trends/utils/aggregate'
+import {
+  toTrendPoints,
+  type PriceBasis,
+} from '@/features/trends/utils/aggregate'
 
 export type FolderStats = {
   unit: PriceUnit
@@ -25,15 +29,6 @@ export function defaultBasis(unit: PriceUnit): PriceBasis {
 export function valueLabelFor(unit: PriceUnit, basis: PriceBasis): string {
   if (basis === 'per_100') return `円/100${unitLabel(unit)}`
   return `円/${unitLabel(unit)}`
-}
-
-export function unitsInRecords(records: PriceRecord[]): PriceUnit[] {
-  const set = new Set<string>()
-  for (const r of records) {
-    const u = r.unit.trim()
-    if (u) set.add(u)
-  }
-  return [...set].sort((a, b) => a.localeCompare(b, 'ja'))
 }
 
 export function recordsForStoreScope(
@@ -82,7 +77,7 @@ export function computeStatsForUnit(
 }
 
 export function computeAllFolderStats(records: PriceRecord[]): FolderStats[] {
-  return unitsInRecords(records)
+  return unitsByUse(records)
     .map((unit) => computeStatsForUnit(records, unit))
     .filter((s): s is FolderStats => s != null)
 }
@@ -139,8 +134,16 @@ export function formatComparisonDiffLabel(diff: number, digits = 1): string {
 }
 
 /** Keeps long mobile diffs on one line within a ~⅓ card column. */
-export function comparisonDiffFontClass(label: string, desktop: boolean): string {
-  const base = 'max-w-full overflow-hidden text-ellipsis whitespace-nowrap tabular-nums leading-tight'
+export function comparisonDiffFontClass(
+  label: string,
+  desktop: boolean,
+  large = false,
+): string {
+  const base =
+    'max-w-full overflow-hidden text-ellipsis whitespace-nowrap tabular-nums leading-tight'
+  if (large) {
+    return `${base} ${label.length <= 8 ? 'text-xl xl:text-3xl' : 'text-lg xl:text-2xl'}`
+  }
   if (desktop) {
     return `${base} text-base sm:text-lg`
   }
