@@ -7,6 +7,7 @@ import { AppToaster } from '@/components/AppToaster'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
 import { getDemoFetch } from '@/demo/demoMode'
 import { isUserInteracting } from '@/lib/appUpdate'
+import { installBackLayers } from '@/lib/backLayers'
 import { installNumberInputWheelGuard } from '@/lib/numberInputWheel'
 
 // Edits are saved to the server as they happen; only an open form or dialog
@@ -26,6 +27,7 @@ window.addEventListener('vite:preloadError', (event) => {
 })
 
 installNumberInputWheelGuard()
+installBackLayers()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -91,6 +91,7 @@ vi.mock('@/components/ScrollToTopButton', () => ({
   ScrollToTopButton: () => null,
 }))
 
+import { installBackLayers } from '@/lib/backLayers'
 import { FoldersPage } from './FoldersPage'
 
 const folder: PriceFolder = {
@@ -436,6 +437,35 @@ describe('FoldersPage folder record delete', () => {
         ),
       ).toBeTruthy()
       expect(findRecordListItem(recordA)).toBeTruthy()
+    })
+
+    it('goes back from the detail to the list, or to the memo it came from', async () => {
+      const uninstall = installBackLayers()
+      const depth = () => history.state?.backLayers ?? 0
+      const onBackToMemo = vi.fn()
+      const page = (request: { id: number; folderId: string } | null) => (
+        <FoldersPage
+          active
+          folderDetailRequest={request}
+          onBackToMemo={onBackToMemo}
+        />
+      )
+      const { rerender } = render(page(null))
+      await openFolder()
+      await waitFor(() => expect(depth()).toBe(1))
+      act(() => history.back())
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: '一覧へ戻る' })).toBeNull(),
+      )
+      expect(onBackToMemo).not.toHaveBeenCalled()
+
+      rerender(page({ id: 1, folderId: folder.id }))
+      await screen.findByRole('button', { name: '一覧へ戻る' })
+      await waitFor(() => expect(depth()).toBe(1))
+      act(() => history.back())
+      await waitFor(() => expect(onBackToMemo).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('button', { name: '一覧へ戻る' })).toBeNull()
+      uninstall()
     })
 
     it('asks before deleting a folder swiped in the list', async () => {

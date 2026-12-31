@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -50,6 +51,7 @@ import { getResumeSyncGeneration } from '@/lib/resumeSync'
 import { useResumeCatalogRefresh } from '@/hooks/useResumeCatalogRefresh'
 import { useExternalCatalogRefresh } from '@/hooks/useExternalCatalogRefresh'
 import { isMissingTargetError } from '@/lib/appError'
+import { useBackToClose } from '@/hooks/useBackToClose'
 import { scrollToRecord } from '@/lib/scrollToRecord'
 import { toUserMessage } from '@/lib/userError'
 import {
@@ -133,10 +135,13 @@ export function FoldersPage({
   active = true,
   folderDetailRequest = null,
   onFolderDetailRequestHandled,
+  onBackToMemo,
 }: {
   active?: boolean
   folderDetailRequest?: FolderDetailRequest | null
   onFolderDetailRequestHandled?: (requestId: number) => void
+  /** 買い物メモから開いた詳細で「戻る」を押したとき */
+  onBackToMemo?: () => void
 }) {
   const {
     folders,
@@ -151,6 +156,9 @@ export function FoldersPage({
   const isLargeScreen = useMediaQuery('(min-width: 1024px)')
   const [openFolderId, setOpenFolderId] = useState<string | null>(null)
   const [openStoreId, setOpenStoreId] = useState<string | null>(null)
+  const [openedFromMemo, setOpenedFromMemo] = useState(false)
+  /** スマホで詳細から戻ったときの、一覧の位置 */
+  const listScrollRef = useRef(0)
   /** 全件の取得より先にフォルダを開いたときの、そのフォルダだけの取得 */
   const [folderLoad, setFolderLoad] = useState<{
     folderId: string
@@ -618,6 +626,8 @@ export function FoldersPage({
   }
 
   const openStoreDetail = (storeId: string) => {
+    listScrollRef.current = window.scrollY
+    setOpenedFromMemo(false)
     setOpenFolderId(null)
     setOpenStoreId(storeId)
     setStoreItemKey(null)
@@ -683,7 +693,9 @@ export function FoldersPage({
   }, [])
 
   const openFolderDetail = useCallback(
-    async (folderId: string) => {
+    async (folderId: string, fromMemo = false) => {
+      listScrollRef.current = fromMemo ? 0 : window.scrollY
+      setOpenedFromMemo(fromMemo)
       setOpenStoreId(null)
       setOpenFolderId(folderId)
       setRecordsError(null)
@@ -705,7 +717,7 @@ export function FoldersPage({
     if (!target) return
     if (handledFolderDetailRequestId.current === folderDetailRequest.id) return
     handledFolderDetailRequestId.current = folderDetailRequest.id
-    void openFolderDetail(target.id)
+    void openFolderDetail(target.id, true)
     onFolderDetailRequestHandled?.(folderDetailRequest.id)
   }, [
     active,
@@ -945,6 +957,23 @@ export function FoldersPage({
     : visibleStores.length
   const showList = isLargeScreen || detailName == null
   const showDetail = detailName != null
+
+  const isMobileDetail = !isLargeScreen && showDetail
+  useBackToClose(
+    active && isMobileDetail,
+    () => {
+      closeCatalogDetail()
+      if (openedFromMemo) onBackToMemo?.()
+    },
+    { behind: true },
+  )
+  const wasMobileDetailRef = useRef(false)
+  useLayoutEffect(() => {
+    if (wasMobileDetailRef.current && !isMobileDetail && active) {
+      window.scrollTo(0, listScrollRef.current)
+    }
+    wasMobileDetailRef.current = isMobileDetail
+  }, [active, isMobileDetail])
 
   const addCatalogButton = (
     <Button

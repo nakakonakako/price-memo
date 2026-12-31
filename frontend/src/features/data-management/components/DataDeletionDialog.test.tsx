@@ -21,6 +21,7 @@ vi.mock('@/lib/catalogSync', () => ({
   resetCatalogSync: () => resetCatalogSync(),
 }))
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => useAuth() }))
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }))
 vi.mock('@/components/DialogShell', () => ({
   DialogShell: ({
     open,
