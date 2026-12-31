@@ -119,6 +119,16 @@ const sampleRecords: PriceRecord[] = [
   },
 ]
 
+const recordsTwoStores: PriceRecord[] = [
+  ...sampleRecords,
+  {
+    ...sampleRecords[0],
+    id: 'r3',
+    store_name: '店B',
+    recorded_at: '2026-01-20',
+  },
+]
+
 /** 1列の表示では、値段と内容量を入れてから記録の入力を開く */
 function openRecordFields() {
   fireEvent.click(screen.getByRole('button', { name: 'この値段を記録' }))
@@ -170,7 +180,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
         <FolderMemoCard
           folderId="f1"
           folderName="牛乳"
-          records={sampleRecords}
+          records={recordsTwoStores}
           onSaved={vi.fn()}
         />,
       )
@@ -191,7 +201,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
         <FolderMemoCard
           folderId="f1"
           folderName="牛乳"
-          records={sampleRecords}
+          records={recordsTwoStores}
           onSaved={vi.fn()}
         />,
       )
@@ -210,7 +220,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
         <FolderMemoCard
           folderId="f1"
           folderName="牛乳"
-          records={sampleRecords}
+          records={recordsTwoStores}
           onSaved={vi.fn()}
         />,
       )
@@ -247,7 +257,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
       <FolderMemoCard
         folderId="f1"
         folderName="テスト品目"
-        records={sampleRecords}
+        records={recordsTwoStores}
         onSaved={onSaved}
       />,
     )
@@ -547,16 +557,6 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     vi.stubGlobal('scrollTo', vi.fn())
   })
 
-  const recordsTwoStores: PriceRecord[] = [
-    ...sampleRecords,
-    {
-      ...sampleRecords[0],
-      id: 'r3',
-      store_name: '店B',
-      recorded_at: '2026-01-20',
-    },
-  ]
-
   it('passes record-derived store names to compare StoreField only', () => {
     render(
       <FolderMemoCard
@@ -592,19 +592,23 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     expect(recordProps?.clearable).toBeUndefined()
   })
 
-  it('uses empty compare candidates when records are empty', () => {
+  it.each([
+    ['記録がない', [] as PriceRecord[]],
+    ['店が1つだけ', sampleRecords],
+  ])('%s品目には、店の絞り込みを出さない', (_, records) => {
     render(
       <FolderMemoCard
         folderId="f1"
         folderName="牛乳"
-        records={[]}
+        records={records}
         onSaved={vi.fn()}
       />,
     )
 
     fireEvent.click(screen.getByText('牛乳'))
 
-    expect(compareStoreField.mock.calls.at(-1)?.[0].candidateNames).toEqual([])
+    expect(screen.getByLabelText('値段')).toBeTruthy()
+    expect(screen.queryByLabelText('compare-store')).toBeNull()
   })
 
   it('updates compare candidates after save adds a new store on the folder', async () => {
@@ -663,7 +667,12 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
           />
           <button
             type="button"
-            onClick={() => setRecords(sampleRecords)}
+            onClick={() =>
+              setRecords([
+                ...sampleRecords,
+                { ...sampleRecords[0], id: 'r4', store_name: '店C' },
+              ])
+            }
           >
             drop店B
           </button>
@@ -686,8 +695,10 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
 
   it('includes legacy store names missing from master in compare candidates', () => {
     const legacyRecords: PriceRecord[] = [
+      ...sampleRecords,
       {
         ...sampleRecords[0],
+        id: 'r-legacy',
         store_name: 'マスタ未登録店',
       },
     ]
@@ -704,6 +715,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     fireEvent.click(screen.getByText('牛乳'))
 
     expect(compareStoreField.mock.calls.at(-1)?.[0].candidateNames).toEqual([
+      '店A',
       'マスタ未登録店',
     ])
   })
@@ -713,7 +725,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
       <FolderMemoCard
         folderId="f1"
         folderName="品目A"
-        records={sampleRecords}
+        records={recordsTwoStores}
         onSaved={vi.fn()}
       />,
     )
@@ -722,10 +734,11 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
 
     expect(compareStoreField.mock.calls.at(-1)?.[0].candidateNames).toEqual([
       '店A',
+      '店B',
     ])
     expect(
       compareStoreField.mock.calls.at(-1)?.[0].candidateNames,
-    ).not.toContain('店B')
+    ).not.toContain('別の品目の店')
   })
 
   it('clears compare store to all-store scope while keeping trial and record section', () => {
@@ -951,7 +964,8 @@ describe('FolderMemoCard mobile item actions', () => {
 
     expect(onOpenFolder).toHaveBeenCalledTimes(1)
     expect(onRemoveFromMemo).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('group', { name: '店で絞り込む' })).toBeTruthy()
+    // 押しても閉じない
+    expect(screen.getByLabelText('値段')).toBeTruthy()
   })
 })
 
