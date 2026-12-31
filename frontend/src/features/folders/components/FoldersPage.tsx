@@ -10,6 +10,7 @@ import {
 import {
   ArrowLeft,
   ArrowUpDown,
+  ChartLine,
   Pencil,
   Plus,
   Search,
@@ -180,6 +181,8 @@ export function FoldersPage({
     string | null
   >(null)
   const [deleteConfirmStoreBusy, setDeleteConfirmStoreBusy] = useState(false)
+  /** 推移のグラフを出すか。普段は記録を広く見せ、見たいときだけ開く。品目を移っても保つ */
+  const [trendOpen, setTrendOpen] = useState(false)
   /** グラフの点と記録の行で共有する選択 */
   const [focusedRecordId, setFocusedRecordId] = useState<string | null>(null)
   const recordListRef = useRef<HTMLUListElement>(null)
@@ -833,6 +836,10 @@ export function FoldersPage({
       )
     : detailRecords
 
+  const canShowTrend =
+    isLargeScreen && detailFolder != null && (detailRecords?.length ?? 0) > 0
+  const showTrend = canShowTrend && trendOpen
+
   const focusRecordFromChart = useCallback((recordId: string | null) => {
     setFocusedRecordId(recordId)
     scrollToRecord(recordListRef.current, recordId)
@@ -1045,10 +1052,11 @@ export function FoldersPage({
     </section>
   )
 
+  // 1280px 未満では、見出しのボタンが1段に収まるようにアイコンを省く
   const editButtons = (
     <div className="flex items-center gap-2">
-      <Button variant="secondary" onClick={openRename} className="max-lg:px-3">
-        <Pencil aria-hidden="true" className="h-4 w-4 max-lg:hidden" />
+      <Button variant="secondary" onClick={openRename} className="max-xl:px-3">
+        <Pencil aria-hidden="true" className="h-4 w-4 max-xl:hidden" />
         名前変更
       </Button>
       <Button
@@ -1060,7 +1068,7 @@ export function FoldersPage({
           else if (detailStore) setDeleteConfirmStoreId(detailStore.id)
         }}
       >
-        <Trash2 aria-hidden="true" className="h-4 w-4 max-lg:hidden" />
+        <Trash2 aria-hidden="true" className="h-4 w-4 max-xl:hidden" />
         削除
       </Button>
     </div>
@@ -1090,9 +1098,35 @@ export function FoldersPage({
             {detailName}
           </h2>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {canShowTrend && (
+              <Button
+                variant="secondary"
+                aria-expanded={trendOpen}
+                className="max-xl:px-3"
+                onClick={() => setTrendOpen((open) => !open)}
+              >
+                <ChartLine
+                  aria-hidden="true"
+                  className="h-4 w-4 max-xl:hidden"
+                />
+                {/* 長いほうの幅を常に取り、開閉しても隣のボタンを動かさない */}
+                <span className="grid">
+                  <span
+                    className={`col-start-1 row-start-1 ${trendOpen ? 'invisible' : ''}`}
+                  >
+                    推移を見る
+                  </span>
+                  <span
+                    className={`col-start-1 row-start-1 ${trendOpen ? '' : 'invisible'}`}
+                  >
+                    推移を閉じる
+                  </span>
+                </span>
+              </Button>
+            )}
             {isLargeScreen && editButtons}
-            <Button onClick={openAddRecord}>
-              <Plus aria-hidden="true" className="h-4 w-4" />
+            <Button onClick={openAddRecord} className="lg:max-xl:px-3">
+              <Plus aria-hidden="true" className="h-4 w-4 lg:max-xl:hidden" />
               記録を追加
             </Button>
           </div>
@@ -1125,53 +1159,55 @@ export function FoldersPage({
           </EmptyState>
         </div>
       ) : (
-        // 広い画面では、品目は上にグラフ、下に店別の単価と記録。店は左に表、右に記録
+        // 広い画面では、推移を開くと上にグラフ、下に店別の単価と記録。店は左に表、右に記録
         <div
           className={`grid gap-4 split:flex-1 ${
-            detailFolder
+            showTrend
               ? 'split:min-h-[32rem] split:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] split:grid-rows-[minmax(18rem,1.3fr)_minmax(13rem,1fr)]'
-              : 'split:min-h-0 split:grid-cols-2 split:grid-rows-[minmax(0,1fr)]'
+              : `split:min-h-0 split:grid-rows-[minmax(0,1fr)] ${
+                  detailFolder ? '' : 'split:grid-cols-2'
+                }`
           }`}
         >
-          {isLargeScreen &&
-            (detailFolder ? (
-              <Suspense
-                fallback={
-                  <div className={`${cardClass} split:col-span-2`}>
-                    <LoadingMessage />
-                  </div>
-                }
-              >
-                <FolderTrendPanel
-                  folderId={detailFolder.id}
-                  records={detailRecords}
-                  selection={chartSelection}
-                  revealRecord={changedRecord}
-                  layout="folder"
-                />
-              </Suspense>
-            ) : (
-              <div className="min-h-0 min-w-0 split:overflow-y-auto">
-                <PriceSummaryTable
-                  title="品目別の単価"
-                  nameLabel="品目"
-                  hint="品目を選ぶと記録を絞り込みます"
-                  rows={storeItems.map((item) => ({
-                    key: storeItemKeyOf(item),
-                    name: folderNames.get(item.folderId) ?? '—',
-                    unitText: priceBasisLabel(item.unit, item.basis),
-                    count: item.count,
-                    avg: item.avg,
-                    min: item.min,
-                  }))}
-                  selectedKey={storeItem ? storeItemKey : null}
-                  onSelect={setStoreItemKey}
-                />
-              </div>
-            ))}
+          {showTrend && detailFolder && (
+            <Suspense
+              fallback={
+                <div className={`${cardClass} split:col-span-2`}>
+                  <LoadingMessage />
+                </div>
+              }
+            >
+              <FolderTrendPanel
+                folderId={detailFolder.id}
+                records={detailRecords}
+                selection={chartSelection}
+                revealRecord={changedRecord}
+                layout="folder"
+              />
+            </Suspense>
+          )}
+          {isLargeScreen && detailStore && (
+            <div className="min-h-0 min-w-0 split:overflow-y-auto">
+              <PriceSummaryTable
+                title="品目別の単価"
+                nameLabel="品目"
+                hint="品目を選ぶと記録を絞り込みます"
+                rows={storeItems.map((item) => ({
+                  key: storeItemKeyOf(item),
+                  name: folderNames.get(item.folderId) ?? '—',
+                  unitText: priceBasisLabel(item.unit, item.basis),
+                  count: item.count,
+                  avg: item.avg,
+                  min: item.min,
+                }))}
+                selectedKey={storeItem ? storeItemKey : null}
+                onSelect={setStoreItemKey}
+              />
+            </div>
+          )}
           <div
             className={`${cardClass} flex min-h-0 flex-col ${
-              detailFolder
+              showTrend
                 ? 'split:col-start-2 split:row-start-2'
                 : 'split:max-h-full split:self-start'
             }`}
@@ -1207,15 +1243,9 @@ export function FoldersPage({
                       ? record.store_name
                       : (folderNames.get(record.folder_id) ?? '—')
                   }
-                  focused={
-                    isLargeScreen &&
-                    detailFolder != null &&
-                    record.id === focusedRecordId
-                  }
+                  focused={showTrend && record.id === focusedRecordId}
                   onHover={
-                    isLargeScreen && detailFolder
-                      ? () => setFocusedRecordId(record.id)
-                      : undefined
+                    showTrend ? () => setFocusedRecordId(record.id) : undefined
                   }
                   onCopy={() => handleCopyRecord(record)}
                   onEdit={() => setEditingRecord(record)}

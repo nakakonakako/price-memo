@@ -129,6 +129,7 @@ describe('FoldersPage detail on wide screens', () => {
   it('shares the selected record between the chart and the list', async () => {
     render(<FoldersPage />)
     fireEvent.click(screen.getByRole('button', { name: /^牛乳の記録/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /推移を見る/ }))
     fireEvent.click(await screen.findByRole('button', { name: '古い点' }))
 
     expect(rowOf('milk-old')?.dataset.focused).toBe('true')
@@ -137,6 +138,18 @@ describe('FoldersPage detail on wide screens', () => {
     fireEvent.mouseEnter(rowOf('milk-new')!)
     expect(screen.getByRole('status').textContent).toBe('milk-new')
     expect(rowOf('milk-old')?.dataset.focused).toBe('false')
+  })
+
+  it('keeps the chart closed until it is asked for', async () => {
+    render(<FoldersPage />)
+    const button = await screen.findByRole('button', { name: /推移を見る/ })
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('button', { name: '古い点' })).toBeNull()
+
+    fireEvent.click(button)
+    expect(await screen.findByRole('button', { name: '古い点' })).toBeTruthy()
+    fireEvent.click(button)
+    expect(screen.queryByRole('button', { name: '古い点' })).toBeNull()
   })
 
   it('narrows the records of a store to one item and back', async () => {
