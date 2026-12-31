@@ -967,17 +967,11 @@ export function ShoppingMemoPage({
               <p className="text-center text-sm text-[var(--rm-text-muted)]">
                 フォルダの品目は、すべてメモに入っています
               </p>
-            ) : newName.trim() ? (
-              foldersForPick.length > 0 ? (
-                <p className="text-center text-sm text-[var(--rm-text-muted)]">
-                  一致する品目がありません。
-                </p>
-              ) : null
-            ) : (
-              <p className="text-sm text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
-                フォルダにある品目は、入力すると候補に出ます。
+            ) : newName.trim() && foldersForPick.length > 0 ? (
+              <p className="text-center text-sm text-[var(--rm-text-muted)]">
+                一致する品目がありません。
               </p>
-            )}
+            ) : null}
           </div>
         )}
 
