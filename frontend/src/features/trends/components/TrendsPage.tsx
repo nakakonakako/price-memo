@@ -96,7 +96,7 @@ export function TrendsPage({ active = true }: { active?: boolean }) {
           generation === resumeRefreshGenerationRef.current &&
           getCurrentAuthUserId() === userIdAtStart
         ) {
-          setError(toUserMessage(err, 'フォルダの取得に失敗しました。'))
+          setError(toUserMessage(err, '品目の取得に失敗しました。'))
         }
       } finally {
         if (
@@ -150,13 +150,13 @@ export function TrendsPage({ active = true }: { active?: boolean }) {
     <section className="space-y-4">
       <h2 className="text-lg font-bold">値段推移</h2>
       {foldersLoading ? (
-        <LoadingMessage>フォルダを読み込み中...</LoadingMessage>
+        <LoadingMessage>品目を読み込み中...</LoadingMessage>
       ) : folders.length === 0 ? (
         error ? (
           <ErrorMessage>{error}</ErrorMessage>
         ) : (
           <EmptyState title="まだ記録がありません">
-            「フォルダ」で品目を作って値段を記録すると、ここで移り変わりを見られます。
+            「フォルダ」で品目を追加して値段を記録すると、単価の移り変わりが分かります。
           </EmptyState>
         )
       ) : (

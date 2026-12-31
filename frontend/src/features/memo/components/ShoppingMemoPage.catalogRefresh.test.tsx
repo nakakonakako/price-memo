@@ -909,7 +909,7 @@ describe('ShoppingMemoPage catalog refresh', () => {
       expect(screen.queryByTestId('memo-card-folder-b')).toBeNull()
       expect(listFolders).toHaveBeenCalledTimes(2)
     })
-    expect(screen.queryByText(/削除したフォルダがまだ残っています/)).toBeNull()
+    expect(screen.queryByText(/削除した品目がまだ残っています/)).toBeNull()
 
     listFolders.mockResolvedValueOnce([folderA, folderB, folderC])
     listMemoItems.mockResolvedValueOnce([
@@ -962,7 +962,7 @@ describe('ShoppingMemoPage catalog refresh', () => {
       expect(screen.getByTestId('memo-card-folder-b')).toBeTruthy()
       expect(
         screen.getByText(
-          '削除したフォルダがまだ残っています。ページを再読み込みしてください。',
+          '削除した品目がまだ残っています。ページを再読み込みしてください。',
         ),
       ).toBeTruthy()
     })
