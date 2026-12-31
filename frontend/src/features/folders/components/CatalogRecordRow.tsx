@@ -81,7 +81,7 @@ export function CatalogRecordRow({
             )}
           </div>
           {price && (
-            <p className="rm-amount shrink-0 text-right text-lg leading-6 font-bold">
+            <p className="rm-amount shrink-0 text-right font-bold">
               {price.value}
               {!hidePriceUnit && (
                 <span className="block text-xs font-normal text-[var(--rm-text-muted)]">

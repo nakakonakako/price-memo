@@ -33,7 +33,6 @@ import {
   todayISODate,
   unitLabel,
   unitsByUse,
-  formatShortRecordedAt,
 } from '@/features/records/utils/unitPrice'
 import { toUserMessage } from '@/lib/userError'
 import {
@@ -643,15 +642,15 @@ export function FolderMemoCard({
                             </p>
                           )}
                           {activeStats && (
-                            <span className="ml-auto shrink-0 text-xs text-[var(--rm-text-muted)]">
+                            <span className="shrink-0 text-xs text-[var(--rm-text-muted)]">
                               {activeStats.valueLabel}
                             </span>
                           )}
                           <ChevronRight
                             aria-hidden="true"
-                            className={`h-5 w-5 shrink-0 text-[var(--rm-text-muted)] transition-transform ${
+                            className={`ml-auto h-5 w-5 shrink-0 text-[var(--rm-text-muted)] transition-transform ${
                               isOpen ? 'rotate-90' : ''
-                            } ${activeStats ? '' : 'ml-auto'}`}
+                            }`}
                           />
                         </div>
                         {mobileReorderEnabled && (
@@ -674,7 +673,6 @@ export function FolderMemoCard({
                             activeStats={activeStats}
                             showStatDiffs={showStatDiffs}
                             trialValue={trialValue}
-                            latestDate={isOpen ? null : activeStats.latestDate}
                           />
                         </div>
                       ) : (
@@ -812,19 +810,17 @@ export function FolderMemoCard({
 
 /** スマホでは幅いっぱいに散らさず、3つを左から詰めて並べる */
 const MOBILE_MEMO_STATS_CLASS =
-  'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 @xs:gap-x-4'
+  'flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 @2xs:gap-x-3 @xs:gap-x-4'
 
 function MemoStatsGrid({
   activeStats,
   showStatDiffs,
   trialValue,
-  latestDate = null,
   desktop = false,
 }: {
   activeStats: FolderStats
   showStatDiffs: boolean
   trialValue: number | null
-  latestDate?: string | null
   desktop?: boolean
 }) {
   const diffFrom = (value: number) =>
@@ -853,7 +849,6 @@ function MemoStatsGrid({
       <StatCell
         label="直近"
         value={activeStats.latest}
-        date={latestDate}
         desktop={desktop}
         className={desktop ? 'hidden xl:block' : ''}
         trialDiff={diffFrom(activeStats.latest)}
@@ -867,7 +862,6 @@ function StatCell({
   value,
   highlightMin,
   trialDiff,
-  date = null,
   desktop = false,
   className = '',
 }: {
@@ -875,7 +869,6 @@ function StatCell({
   value: number
   highlightMin?: boolean
   trialDiff?: number
-  date?: string | null
   desktop?: boolean
   className?: string
 }) {
@@ -887,7 +880,8 @@ function StatCell({
 
   if (!desktop) {
     return (
-      <div className="min-w-0 max-w-full">
+      // 幅をそろえ、どの品目でも最安と直近が同じ位置に並ぶようにする
+      <div className="min-w-20 max-w-full @2xs:min-w-[5.5rem]">
         <p className="flex items-baseline gap-1 whitespace-nowrap">
           <span className="text-xs text-[var(--rm-text-muted)]">
             {displayLabel}
@@ -901,12 +895,6 @@ function StatCell({
           >
             {formatYen(value, 1)}
           </span>
-          {date && (
-            // 狭いときは日付を省き、単価を1段に収める
-            <span className="rm-amount hidden text-xs @xs:inline text-[var(--rm-text-muted)]">
-              {formatShortRecordedAt(date)}
-            </span>
-          )}
         </p>
         {comparing && diffLabel && (
           <p

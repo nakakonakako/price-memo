@@ -9,7 +9,6 @@ import {
   within,
 } from '@testing-library/react'
 import { useState } from 'react'
-import { formatShortRecordedAt } from '@/features/records/utils/unitPrice'
 import type { PriceRecord } from '@/features/records/types'
 import {
   FolderMemoCard,
@@ -135,9 +134,7 @@ describe('FolderMemoCard BL-10 record flow', () => {
     { viewport: 'desktop', isMobile: false },
     { viewport: 'mobile', isMobile: true },
   ])('stats metadata row ($viewport)', ({ isMobile }) => {
-    const shownDate = isMobile
-      ? formatShortRecordedAt('2026-01-15')
-      : '2026-01-15'
+    const shownDate = '2026-01-15'
 
     beforeEach(() => {
       useMediaQuery.mockImplementation((query: string) =>
@@ -155,7 +152,10 @@ describe('FolderMemoCard BL-10 record flow', () => {
         />,
       )
 
-      expect(screen.getByText(shownDate)).toBeTruthy()
+      // スマホは一覧を短く保つため、直近の日付を出さない
+      expect(screen.queryByText(shownDate) !== null).toBe(!isMobile)
+      expect(screen.queryByText(/^(\d+\/)?1\/15$/)).toBeNull()
+      expect(screen.getByText('直近')).toBeTruthy()
     })
 
     it('shows the filtered store next to the name once collapsed', () => {
