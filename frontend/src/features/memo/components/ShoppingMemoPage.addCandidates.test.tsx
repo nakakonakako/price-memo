@@ -383,7 +383,7 @@ describe('ShoppingMemoPage add candidates', () => {
     })
     expect((candidateButton as HTMLButtonElement).disabled).toBe(true)
     expect(
-      within(panel).queryByText('追加できる品目はありません'),
+      within(panel).queryByText('フォルダの品目は、すべてメモに入っています'),
     ).toBeNull()
 
     await act(async () => {
@@ -425,7 +425,7 @@ describe('ShoppingMemoPage add candidates', () => {
     fireEvent.change(screen.getByPlaceholderText(/品目名/), {
       target: { value: 'zzz' },
     })
-    expect(screen.getByText('追加できる品目はありません')).toBeTruthy()
+    expect(screen.getByText('フォルダの品目は、すべてメモに入っています')).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: /メモに追加/ }),
     ).toBeNull()
@@ -448,7 +448,7 @@ describe('ShoppingMemoPage add candidates', () => {
       expect(screen.queryByPlaceholderText(/品目名/)).toBeNull()
     })
     expect(screen.queryByText('メモへの追加に失敗しました。')).toBeNull()
-    expect(screen.getByText(/メモへの追加は完了しています/)).toBeTruthy()
+    expect(screen.getByText(/メモに追加しましたが、記録の読み込みに失敗しました/)).toBeTruthy()
   })
 
   it('finds candidates by explicit reading with the same semantics as folder list', async () => {

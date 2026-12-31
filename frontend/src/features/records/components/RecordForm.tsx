@@ -295,7 +295,7 @@ export function RecordForm({
         className="space-y-3"
       >
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="購入日" error={errors.recorded_at}>
+          <Field label="日付" error={errors.recorded_at}>
             <DateInput
               wrapClassName="px-3"
               value={form.recorded_at}

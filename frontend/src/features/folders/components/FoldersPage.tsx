@@ -1160,8 +1160,13 @@ export function FoldersPage({
                   aria-hidden="true"
                   className="h-4 w-4 text-[var(--rm-primary)]"
                 />
-                {detailFolder ? '推移' : '品目別'}
-                {insightOpen ? 'を閉じる' : 'を見る'}
+                {detailFolder
+                  ? insightOpen
+                    ? '推移を閉じる'
+                    : '推移を見る'
+                  : insightOpen
+                    ? '品目別を閉じる'
+                    : '品目別に見る'}
               </Button>
             )}
             {isLargeScreen && editButtons}

@@ -445,7 +445,8 @@ describe('FolderMemoCard BL-10 record flow', () => {
 
     expect(screen.getByText('平均')).toBeTruthy()
     expect(screen.queryByText('平均比')).toBeNull()
-    expect(screen.queryByText('円/100g')).toBeNull()
+    // 単価は値段が入るまで「—」
+    expect(screen.getByText('—')).toBeTruthy()
   })
 
   it('shares record store candidate across cards on the same confirmation date', async () => {
@@ -573,8 +574,8 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     expect(compareProps?.candidateNames).toEqual(['店A', '店B'])
     expect(compareProps?.allowRegister).toBe(false)
     expect(compareProps?.clearable).toBe(true)
-    expect(compareProps?.clearAriaLabel).toBe('比較店舗をクリア')
-    expect(compareProps?.placeholder).toBe('すべての店と比較')
+    expect(compareProps?.clearAriaLabel).toBe('店の絞り込みを解除')
+    expect(compareProps?.placeholder).toBe('店で絞り込む')
 
     const recordProps = recordStoreField.mock.calls.at(-1)?.[0]
     expect(recordProps?.candidateNames).toBeUndefined()
@@ -741,7 +742,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
       target: { value: '記録店' },
     })
 
-    fireEvent.click(screen.getByRole('button', { name: '比較店舗をクリア' }))
+    fireEvent.click(screen.getByRole('button', { name: '店の絞り込みを解除' }))
 
     expect(
       (screen.getByLabelText('compare-store') as HTMLInputElement).value,
@@ -778,7 +779,7 @@ describe('FolderMemoCard BL-11 compare store candidates', () => {
     })
 
     expect(
-      screen.queryByRole('button', { name: '比較店舗をクリア' }),
+      screen.queryByRole('button', { name: '店の絞り込みを解除' }),
     ).toBeNull()
   })
 })

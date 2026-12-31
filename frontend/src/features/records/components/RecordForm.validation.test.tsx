@@ -60,7 +60,7 @@ describe('RecordForm validation', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: '追加する' }))
     expect(onSubmit).not.toHaveBeenCalled()
-    expect(alerts()).toEqual(['0より大きく', '未入力です'])
+    expect(alerts()).toEqual(['0より大きい数で入力', '未入力です'])
   })
 
   it('starts with the most used unit until another one is chosen', () => {

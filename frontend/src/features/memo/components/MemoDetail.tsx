@@ -21,14 +21,12 @@ const cardClass = 'rm-card min-w-0 rounded-[var(--rm-radius-panel)] p-4 xl:p-5'
  */
 export function PastPrices({
   stats,
-  valueLabel,
   trialValue,
   emptyText,
   unitToggle,
   storeFilter,
 }: {
   stats: FolderStats | null
-  valueLabel: string
   trialValue: number | null
   emptyText: string
   unitToggle: ReactNode
@@ -51,62 +49,50 @@ export function PastPrices({
     : []
 
   return (
-    <section aria-label="これまでの単価" className={`${cardClass} space-y-3`}>
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <h3 className="font-bold">
-          これまでの単価
-          <span className="ml-2 text-sm font-normal text-[var(--rm-text-muted)]">
-            {valueLabel}
-          </span>
-        </h3>
-        {unitToggle}
-      </div>
+    <section
+      aria-label="これまでの単価"
+      className={`${cardClass} flex flex-col gap-3`}
+    >
       {storeFilter}
-      <div className="flex min-h-12 items-center justify-between gap-3 rounded-md bg-[var(--rm-primary-subtle)] px-3 py-2">
-        {trialValue == null ? (
-          <p className="text-sm text-[var(--rm-text-secondary)] [word-break:auto-phrase]">
-            値段と内容量を入れると比べられます
-          </p>
-        ) : (
-          <>
-            <p className="font-bold text-[var(--rm-primary)]">今回の単価</p>
-            <p className="rm-amount text-xl font-bold text-[var(--rm-primary)]">
-              {formatYen(trialValue, 1)}
-            </p>
-          </>
-        )}
-      </div>
+      {unitToggle}
       {stats ? (
-        <dl className="divide-y divide-[var(--rm-border-subtle)]">
+        // 隣の入力欄と高さをそろえ、余りは行の間に配る
+        <dl className="grid flex-1 grid-rows-3 divide-y divide-[var(--rm-border-subtle)]">
           {rows.map(({ label, value, source }) => {
             const diff = trialValue == null ? null : diffVs(trialValue, value)
             return (
               <div
                 key={label}
-                className="grid grid-cols-[minmax(0,1fr)_auto_minmax(4.5rem,auto)] items-center gap-2 px-3 py-2"
+                className="flex items-center justify-between gap-3 py-3"
               >
-                <dt className="min-w-0">
+                <dt className="min-w-0 font-bold">
                   {label}
-                  <span className="block truncate text-xs text-[var(--rm-text-muted)]">
+                  <span className="block truncate text-sm font-normal text-[var(--rm-text-muted)]">
                     {source}
                   </span>
                 </dt>
-                <dd className="text-right text-sm font-bold">
-                  {diff != null && (
-                    <span className={diffToneClass(diff)}>
-                      {formatDiffInWords(diff)}
-                    </span>
-                  )}
-                </dd>
-                <dd className="rm-amount text-right text-lg font-bold">
-                  {formatYen(value, 1)}
+                <dd className="shrink-0 text-right">
+                  <span className="rm-amount text-2xl leading-tight font-bold">
+                    {formatYen(value, 1)}
+                  </span>
+                  <span className="ml-1 text-sm text-[var(--rm-text-muted)]">
+                    {stats.valueLabel}
+                  </span>
+                  {/* 入力の前後で行の高さを変えない */}
+                  <span className="block min-h-6 font-bold">
+                    {diff != null && (
+                      <span className={diffToneClass(diff)}>
+                        {formatDiffInWords(diff)}
+                      </span>
+                    )}
+                  </span>
                 </dd>
               </div>
             )
           })}
         </dl>
       ) : (
-        <p className="px-3 text-sm text-[var(--rm-text-muted)]">{emptyText}</p>
+        <p className="text-sm text-[var(--rm-text-muted)]">{emptyText}</p>
       )}
     </section>
   )
