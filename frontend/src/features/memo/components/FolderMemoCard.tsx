@@ -342,7 +342,7 @@ export function FolderMemoCard({
           variant="secondary"
           onClick={onOpenFolder}
           className="px-3 text-sm"
-          title="フォルダで記録とグラフを見る"
+          title="フォルダで記録を見る"
         >
           <ChartLine aria-hidden="true" className="h-4 w-4" />
           履歴
